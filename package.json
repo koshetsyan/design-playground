@@ -1,0 +1,17 @@
+{
+  "name": "design-playground",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.30.1",
+  "scripts": {
+    "start": "node kit/server.mjs examples/basic",
+    "shoot": "node kit/shoot.mjs"
+  },
+  "dependencies": {
+    "shiki": "^4.8.2"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1"
+  }
+}

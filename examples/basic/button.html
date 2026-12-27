@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Button</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <div class="stage" data-preview-content></div>
+    <script type="module">
+      import { preview } from "/kit/frame.js";
+
+      const stage = document.querySelector("[data-preview-content]");
+      const variants = ["primary", "secondary", "danger"];
+
+      preview(({ state, values }) => {
+        const shown = state === "variants" ? variants : [values.variant];
+
+        stage.replaceChildren(
+          ...shown.map((variant) =>
+            Object.assign(document.createElement("button"), {
+              type: "button",
+              className: `button ${variant}`,
+              textContent: values.label,
+              disabled: values.disabled,
+            }),
+          ),
+        );
+      });
+    </script>
+  </body>
+</html>

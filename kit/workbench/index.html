@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Design system</title>
+    <link rel="icon" href="/kit/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/kit/styles.css" />
+    <script>
+      // Before the first paint, so a dark reader sees no light flash.
+      document.documentElement.dataset.theme =
+        new URLSearchParams(location.search).get("theme") ??
+        localStorage.getItem("preview-theme") ??
+        (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      if (localStorage.getItem("preview-nav")) document.documentElement.dataset.nav = "closed";
+    </script>
+  </head>
+  <body>
+    <div id="boot" role="status">
+      <img src="/kit/favicon.svg" alt="" width="48" height="48" />
+      <span class="spinner"></span>
+      <span id="boot-text">Loading the design system…</span>
+    </div>
+
+    <header>
+      <button type="button" id="menu-button" class="icon-button" aria-label="Menu" aria-expanded="false">☰</button>
+      <a id="home" href="/"
+        ><img src="/kit/favicon.svg" alt="" width="26" height="26" /><span id="title">Design system</span></a
+      >
+      <div id="size">
+        <label for="width">Size</label>
+        <select id="width"></select>
+        <input type="number" id="custom-width" min="240" max="2560" aria-label="Width in pixels" hidden />
+      </div>
+      <label class="switch">
+        <span>Dark</span>
+        <input type="checkbox" role="switch" id="theme" />
+        <span class="track" aria-hidden="true"></span>
+      </label>
+    </header>
+
+    <nav aria-label="Entries">
+      <input type="search" id="search" placeholder="Search" aria-label="Search entries" />
+      <div id="menu"></div>
+    </nav>
+
+    <main id="page"></main>
+
+    <script type="module" src="/kit/main.js"></script>
+  </body>
+</html>
