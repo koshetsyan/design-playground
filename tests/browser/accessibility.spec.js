@@ -1,0 +1,130 @@
+import AxeBuilder from "@axe-core/playwright";
+
+import { expect, holdBack, shownFrame, test } from "../support/playground.js";
+
+// Each row: a surface, its address under the folder that shows it, and what says it is there.
+const SURFACES = [
+  ["the overview", "", null, "main .tile iframe:not(.pending)"],
+  ["a notice over an entry", "?entry=components/button&state=gone", null, "#notices p"],
+  ["a failed entry", "?entry=components/throws", "failing", "main .failure"],
+  ["the panel of problems", "", "broken", "#problems li >> nth=0"],
+];
+
+for (const [name, address, fixture, sign] of SURFACES) {
+  test(`${name} passes axe, wide and narrow, light and dark`, async ({ page, baseURL, serveFixture }) => {
+    const folder = fixture ? await serveFixture(fixture) : `${baseURL}`;
+
+    for (const width of [320, 1440]) {
+      for (const theme of ["light", "dark"]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto(new URL(`${address}${address ? "&" : "?"}theme=${theme}`, folder).href);
+        await expect(page.locator(sign)).toBeVisible();
+        await expect(page.locator("#boot")).toHaveCount(0);
+
+        const { violations } = await new AxeBuilder({ page })
+          .options({ rules: { "target-size": { enabled: true } } })
+          .analyze();
+
+        expect(
+          violations.map((violation) => `${width} ${theme}: ${violation.id} ${violation.nodes[0].target}`),
+        ).toEqual([]);
+      }
+    }
+  });
+}
+
+/** The contrast of two computed colors, as WCAG defines it. */
+function contrast(one, other) {
+  const luminance = (color) => {
+    const [red, green, blue] = color
+      .match(/\d+(\.\d+)?/g)
+      .slice(0, 3)
+      .map((part) => part / 255)
+      .map((part) => (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4));
+
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+  };
+  const [dark, light] = [luminance(one), luminance(other)].sort((a, b) => a - b);
+
+  return (light + 0.05) / (dark + 0.05);
+}
+
+const colorOf = (locator, property) => locator.evaluate((element, name) => getComputedStyle(element)[name], property);
+
+test("the border of a field and the ring of the focus stand out in both themes", async ({ page }) => {
+  for (const theme of ["light", "dark"]) {
+    await page.goto(`./?entry=components/button&theme=${theme}`);
+    await expect(page.locator("#boot")).toHaveCount(0);
+
+    const ground = await colorOf(page.locator("body"), "backgroundColor");
+
+    for (const field of [page.getByLabel("Size"), page.getByLabel("label"), page.locator(".switch .track")]) {
+      expect(contrast(await colorOf(field, "borderTopColor"), ground)).toBeGreaterThanOrEqual(3);
+    }
+
+    await page.keyboard.press("Tab");
+    const focused = page.locator(":focus");
+
+    expect(contrast(await colorOf(focused, "outlineColor"), ground)).toBeGreaterThanOrEqual(3);
+  }
+});
+
+test.describe("on a touch screen", () => {
+  test.use({ viewport: { width: 390, height: 800 }, hasTouch: true });
+
+  test("every target is 44 px high and every field has 16 px text", async ({ page }) => {
+    await page.goto("./?entry=components/button&state=gone");
+    await expect(page.locator("#boot")).toHaveCount(0);
+    await page.getByRole("button", { name: "Menu" }).click();
+
+    const targets = page.locator(
+      "header button, header select, .switch, nav a, nav summary, nav input, .notice button, " +
+        ".states button, .panel summary, .options select, .options input[type=text], .code button",
+    );
+    const short = await targets.evaluateAll((elements) =>
+      elements
+        .filter((element) => element.checkVisibility() && element.getBoundingClientRect().height < 43.5)
+        .map((element) => element.outerHTML.slice(0, 80)),
+    );
+
+    expect(short).toEqual([]);
+
+    const fields = page.locator("select, input[type=text], input[type=search]");
+    const sizes = await fields.evaluateAll((elements) => elements.map((element) => getComputedStyle(element).fontSize));
+
+    expect([...new Set(sizes)]).toEqual(["16px"]);
+  });
+});
+
+test("what appears by itself is in an announced region, and takes no focus", async ({ page, serveFixture }) => {
+  for (const [fixture, query, sign] of [
+    ["failing", "?entry=gone", "#notices[role=status] p"],
+    ["failing", "?entry=components/throws", "[role=status] > .failure"],
+    ["broken", "", "#problems[role=status] details"],
+  ]) {
+    await page.goto(`${await serveFixture(fixture)}${query}`);
+
+    await expect(page.locator(sign)).toBeVisible();
+    await expect(page.locator("body")).toBeFocused();
+  }
+});
+
+const running = (page) => page.evaluate(() => document.getAnimations().length);
+
+test("with reduced motion nothing moves, and the loading words still show", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+
+  const list = await holdBack(page, "**/manifest.json");
+  const next = await holdBack(page, /sign-in\.html\?.*state=wrong/);
+
+  await page.goto("./?entry=pages/sign-in");
+  await expect(page.getByText("Loading the design system…")).toBeVisible();
+  expect(await running(page)).toBe(0);
+
+  list();
+  await expect(shownFrame(page).getByLabel("Email")).toBeVisible();
+  await page.getByRole("button", { name: "Wrong password" }).click();
+  await expect(page.locator("main .preview")).toHaveClass(/busy/);
+  expect(await running(page)).toBe(0);
+  next();
+});

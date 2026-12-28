@@ -293,6 +293,9 @@ export function resolveValues(entry, state, chosen) {
   );
 }
 
+/** Whether a choice made as text, as in an address, is one that the option takes. */
+export const isChoice = (control, choice) => fits(control, readChoice(control, choice));
+
 /** The chosen options of an address, which are its `c.<option>` parameters. */
 export const readChoices = (query) =>
   Object.fromEntries(

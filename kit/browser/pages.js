@@ -59,14 +59,17 @@ function makeCodeBlock() {
     setTimeout(() => (copy.textContent = "Copy"), 1500);
   };
 
+  // A long line scrolls, so the keyboard has to reach it.
+  const lines = makeElement("pre", { tabindex: "0", role: "group", "aria-label": "Code" }, body);
+
   return {
-    element: makeElement("div", { className: "code" }, makeElement("pre", {}, body), copy),
+    element: makeElement("div", { className: "code" }, lines, copy),
     show: (code) => (body.textContent = code),
   };
 }
 
 /** Text with its `code` spans marked up. */
-const prose = (text) =>
+export const prose = (text) =>
   text.split("`").map((part, index) => (index % 2 ? makeElement("code", { textContent: part }) : part));
 
 function makeHeading(entry) {
@@ -177,16 +180,69 @@ function makeTable(heads, rows) {
   );
 }
 
+/** A live frame that says so in its own place when it fails, and offers a new try. */
+function makeStage(settings, context, makeAddress) {
+  const failure = makeElement("div", { role: "status" });
+  const load = () => {
+    failure.replaceChildren();
+
+    return preview.load(makeAddress());
+  };
+  const retry = () => {
+    context.focusPage();
+    void load();
+  };
+  const preview = new Preview({
+    ...settings,
+    onFailure: (reason) => failure.replaceChildren(makeFailure(reason, makeAddress(), retry)),
+  });
+
+  preview.stage.append(failure);
+
+  return { preview, load };
+}
+
+function makeFailure(reason, address, onRetry) {
+  const retry = makeElement("button", { type: "button", textContent: "Try again" });
+  const alone = makeElement("a", {
+    className: "button",
+    href: address,
+    target: "_blank",
+    rel: "noreferrer",
+    textContent: "Open alone",
+  });
+
+  retry.onclick = onRetry;
+
+  return makeElement(
+    "div",
+    { className: "failure" },
+    makeElement("p", {}, makeElement("strong", { textContent: "This entry did not load." })),
+    makeElement("p", { textContent: reason }),
+    makeElement("div", {}, retry, alone),
+  );
+}
+
 /** A component's thumbnail: the prototype as a narrow screen draws it, a little smaller. */
 function makeThumbnail(entry, context) {
-  const preview = new Preview({ title: entry.title, height: "fill", thumbnail: !entry.thumbnail });
+  const failed = makeElement("span", { className: "failed", textContent: "Did not load" });
+  const preview = new Preview({
+    title: entry.title,
+    height: "fill",
+    thumbnail: !entry.thumbnail,
+    onFailure: () => preview.stage.append(failed),
+  });
   const values = entry.thumbnail ?? {};
-  const load = () => preview.load(context.address(entry, entry.states[0].id, values));
+  const load = () => {
+    failed.remove();
+
+    return preview.load(context.address(entry, entry.states[0].id, values));
+  };
 
   preview.setWidth(300);
   preview.fixedWidth = true;
   preview.element.style.height = "140px";
-  preview.element.inert = true;
+  preview.viewport.inert = true;
 
   preview.refresh = () => {
     if (preview.started && !preview.update(context.theme, values)) void load();
@@ -205,7 +261,7 @@ function renderOverview(context) {
   const groups = [...new Set(components.map((entry) => entry.group))];
   const previews = [];
   const sections = groups.flatMap((group) => [
-    makeElement("h2", { textContent: group }),
+    group && makeElement("h2", { textContent: group }),
     makeElement(
       "div",
       { className: "grid" },
@@ -226,13 +282,17 @@ function renderOverview(context) {
         }),
     ),
   ]);
-  const intro = `${components.length} components. Open one to try it, pick a state, change its options and copy its code.`;
+  const count = components.length === 1 ? "1 component" : `${components.length} components`;
+  const intro =
+    components.length === 0
+      ? "No components yet. `docs/entries.md` says how to add one."
+      : `${count}. Open one to try it, pick a state, change its options and copy its code.`;
   const page = makeElement(
     "div",
     { className: "doc" },
     makeElement("h1", { textContent: "All components" }),
-    makeElement("p", { textContent: intro }),
-    ...sections,
+    makeElement("p", {}, ...prose(intro)),
+    ...sections.filter(Boolean),
   );
 
   return { page, previews };
@@ -240,9 +300,12 @@ function renderOverview(context) {
 
 /** A component or a foundation: its states, its options, one live prototype and the code for it. */
 function renderComponent(entry, context) {
-  const preview = new Preview({ title: entry.title, width: context.width, minHeight: entry.height });
+  const { preview, load } = makeStage(
+    { title: entry.title, width: context.width, minHeight: entry.height },
+    context,
+    () => context.address(entry, findState(entry, context.state).id),
+  );
   const block = entry.code ? makeCodeBlock() : null;
-  const load = () => preview.load(context.address(entry, findState(entry, context.state).id));
   // A state may bring its own snippet, filled from the options like the entry's.
   const showCode = () => {
     const state = findState(entry, context.state);
@@ -312,20 +375,27 @@ function renderComponent(entry, context) {
 
 /** A page or a prototype: its states, and the whole height for it. */
 function renderView(entry, context) {
-  const preview = new Preview({ title: entry.title, width: context.width, height: "fill" });
   const alone = makeElement("a", { textContent: "Open alone", target: "_blank", rel: "noreferrer" });
-  const load = () => {
-    alone.href = context.address(entry, findState(entry, context.state).id);
+  // The bar's "Open alone" follows what the frame shows.
+  const makeAddress = () => {
+    const address = context.address(entry, findState(entry, context.state).id);
 
-    return preview.load(alone.href);
+    alone.href = address;
+
+    return address;
   };
+  const { preview, load } = makeStage(
+    { title: entry.title, width: context.width, height: "fill" },
+    context,
+    makeAddress,
+  );
   const states = makeStates(entry, context, () => {
     context.save();
     void load();
   });
 
   preview.refresh = () => {
-    alone.href = context.address(entry, findState(entry, context.state).id);
+    makeAddress();
     if (!preview.update(context.theme, context.values)) void load();
   };
 

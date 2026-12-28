@@ -1,4 +1,6 @@
 // The browser tests' `test`: each worker serves the example on a port of its own.
+import { fileURLToPath } from "node:url";
+
 import { test as base } from "@playwright/test";
 
 import { startServer } from "../../kit/server.mjs";
@@ -15,20 +17,46 @@ export const test = base.extend({
     { scope: "worker" },
   ],
   baseURL: ({ playground }, use) => use(playground.address),
-  // Serves files made for one test, and gives the address.
-  serveFiles: async ({}, use) => {
-    const cleanups = [];
-    const context = { after: (cleanup) => cleanups.push(cleanup) };
+  // Serves a folder for one test, and gives the address.
+  serveFolder: async ({}, use) => {
+    const servers = [];
 
-    await use(async (files) => {
-      const server = await startServer({ folder: await makeFolder(context, files), port: 0 });
+    await use(async (folder) => {
+      const server = await startServer({ folder, port: 0 });
 
-      context.after(server.close);
+      servers.push(server);
 
       return server.address;
     });
+    for (const server of servers) await server.close();
+  },
+  // Serves one of the folders of tests/fixtures.
+  serveFixture: ({ serveFolder }, use) =>
+    use((name) => serveFolder(fileURLToPath(new URL(`../fixtures/${name}`, import.meta.url)))),
+  // Serves files made for one test.
+  serveFiles: async ({ serveFolder }, use) => {
+    const cleanups = [];
+    const context = { after: (cleanup) => cleanups.push(cleanup) };
+
+    await use(async (files) => serveFolder(await makeFolder(context, files)));
     for (const cleanup of cleanups.reverse()) await cleanup();
   },
 });
+
+/** The frame on show. The next one loads beside it, hidden, until it is drawn. */
+export const shownFrame = (page) => page.locator("main iframe:not(.pending)").contentFrame();
+
+/** Holds back every request for `pattern` until the returned function is called. */
+export async function holdBack(page, pattern) {
+  let release;
+  const released = new Promise((resolve) => (release = resolve));
+
+  await page.route(pattern, async (route) => {
+    await released;
+    await route.continue();
+  });
+
+  return release;
+}
 
 export { expect } from "@playwright/test";

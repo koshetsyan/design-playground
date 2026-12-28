@@ -50,7 +50,7 @@ test("the workbench and an entry work under a path that a proxy takes off", asyn
 
     const frame = page.locator("main iframe:not(.pending)").contentFrame();
 
-    await expect(page).toHaveURL(/\/design\/\?id=components%2Fbutton/);
+    await expect(page).toHaveURL(/\/design\/\?entry=components%2Fbutton/);
     await expect(frame.getByRole("button", { name: "Save changes" })).toBeVisible();
 
     await page.goto(`${proxy.address}button.html?entry=components/button`);

@@ -8,10 +8,12 @@
     <link rel="stylesheet" href="kit/styles.css" />
     <script>
       // Before the first paint, so a dark reader sees no light flash.
-      document.documentElement.dataset.theme =
-        new URLSearchParams(location.search).get("theme") ??
-        localStorage.getItem("preview-theme") ??
-        (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      const asked = new URLSearchParams(location.search).get("theme");
+
+      document.documentElement.dataset.theme = ["light", "dark"].includes(asked)
+        ? asked
+        : (localStorage.getItem("preview-theme") ??
+          (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
       if (localStorage.getItem("preview-nav")) document.documentElement.dataset.nav = "closed";
     </script>
   </head>
@@ -20,6 +22,8 @@
       <img src="kit/favicon.svg" alt="" width="48" height="48" />
       <span class="spinner"></span>
       <span id="boot-text">Loading the design system…</span>
+      <span id="boot-reason" class="muted" hidden></span>
+      <button type="button" id="boot-retry" hidden>Try again</button>
     </div>
 
     <header>
@@ -44,7 +48,11 @@
       <div id="menu"></div>
     </nav>
 
-    <main id="page"></main>
+    <main id="main" tabindex="-1">
+      <div id="notices" role="status"></div>
+      <div id="problems" role="status"></div>
+      <div id="page"></div>
+    </main>
 
     <script type="module" src="kit/main.js"></script>
   </body>

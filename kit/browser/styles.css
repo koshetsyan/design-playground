@@ -4,6 +4,8 @@
   --panel: #f7f7f9;
   --stage: #ececf1;
   --line: #e2e3e9;
+  /* The border of a field or a switch, which has to stand out from its ground. */
+  --field-line: #858998;
   --ink: #16171d;
   --muted: #5b5f6e;
   --accent: #5a2b86;
@@ -17,6 +19,7 @@
   --panel: #1c1d24;
   --stage: #0e0f13;
   --line: #2d2f39;
+  --field-line: #6d7183;
   --ink: #ebecf2;
   --muted: #a2a6b6;
   --accent: #c9a6ee;
@@ -85,9 +88,27 @@ input[type="search"] {
   color: inherit;
   font: inherit;
 }
+select,
+input[type="text"],
+input[type="number"],
+input[type="search"] {
+  border-color: var(--field-line);
+}
 button,
-select {
+select,
+.button {
   cursor: pointer;
+}
+/* A link that acts like the button beside it. */
+.button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  text-decoration: none;
 }
 /* The browser's own arrow touches the border, so the arrow is drawn here with room around it. */
 select {
@@ -99,7 +120,8 @@ select {
   background-size: 14px;
   text-overflow: ellipsis;
 }
-button:hover {
+button:hover,
+.button:hover {
   border-color: var(--muted);
 }
 :focus-visible {
@@ -119,9 +141,18 @@ header {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
   margin-right: auto;
   font-weight: 650;
   text-decoration: none;
+}
+#home img {
+  flex: none;
+}
+#title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .switch {
@@ -129,13 +160,15 @@ header {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-height: 34px;
   cursor: pointer;
 }
+/* Unseen, over the whole label, so that all of it is the target. */
 .switch input {
   position: absolute;
-  right: 0;
-  width: 40px;
-  height: 22px;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   margin: 0;
   opacity: 0;
   cursor: pointer;
@@ -143,8 +176,9 @@ header {
 .track {
   width: 40px;
   height: 22px;
+  border: 1px solid var(--field-line);
   border-radius: 11px;
-  background: var(--line);
+  background: var(--bg);
   transition: background 150ms;
 }
 .track::after {
@@ -152,16 +186,18 @@ header {
   display: block;
   width: 18px;
   height: 18px;
-  margin: 2px;
+  margin: 1px;
   border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+  background: var(--field-line);
   transition: transform 150ms;
 }
 .switch input:checked + .track {
-  background: #7b46ab;
+  border-color: var(--accent);
+  background: var(--accent);
 }
 .switch input:checked + .track::after {
+  background: var(--bg);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
   transform: translateX(18px);
 }
 .switch input:focus-visible + .track {
@@ -243,9 +279,68 @@ nav a[aria-current="page"] {
   font-weight: 600;
 }
 
+nav .empty {
+  margin: 0;
+  padding: 5px 8px;
+  color: var(--muted);
+}
+
 main {
   grid-area: page;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+main:focus-visible {
+  outline-offset: -2px;
+}
+#page {
+  flex: 1;
+  min-height: 0;
   overflow: auto;
+}
+/* A title or a name may be one long word, in any language. */
+nav,
+.doc h1,
+.doc > p,
+.tile,
+.states,
+.notice,
+#problems,
+.failure {
+  overflow-wrap: anywhere;
+}
+
+.notice {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--accent-wash);
+}
+.notice p {
+  margin: 6px 0;
+}
+.notice button {
+  flex: none;
+  min-width: 34px;
+}
+#problems details {
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+#problems summary {
+  padding: 9px 16px;
+  font-weight: 650;
+}
+#problems ul {
+  max-height: 30dvh;
+  overflow: auto;
+  margin: 0;
+  padding: 2px 16px 10px 36px;
 }
 .doc {
   max-width: 1040px;
@@ -288,6 +383,7 @@ main {
   color: var(--muted);
 }
 .states button {
+  max-width: 100%;
   min-height: 30px;
   border-radius: 15px;
   font-size: 13px;
@@ -307,6 +403,11 @@ main {
 
 .panel {
   background: var(--panel);
+}
+/* The card cuts off what is outside it, so the ring is drawn inside. */
+.card summary:focus-visible,
+.card pre:focus-visible {
+  outline-offset: -2px;
 }
 .panel > summary {
   padding: 9px 14px;
@@ -359,10 +460,15 @@ main {
   opacity: 0.6;
 }
 
+/* Side by side, so that the button never lies over a long line. */
 .code {
-  position: relative;
+  display: flex;
+  align-items: flex-start;
+  padding-right: 8px;
 }
 .code pre {
+  flex: 1;
+  min-width: 0;
   margin: 0;
   padding: 4px 16px 14px;
   overflow: auto;
@@ -370,9 +476,7 @@ main {
   line-height: 1.6;
 }
 .code button {
-  position: absolute;
-  top: 0;
-  right: 8px;
+  flex: none;
   min-height: 28px;
   font-size: 12px;
 }
@@ -427,8 +531,50 @@ th {
 /* A preview: the frame at its real width, drawn smaller where it does not fit. */
 .preview {
   position: relative;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
   background: var(--stage);
+}
+.stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+.width-note {
+  margin: 0;
+  padding: 4px 10px;
+  font-size: 12px;
+  text-align: center;
+  color: var(--muted);
+}
+.tile .width-note {
+  display: none;
+}
+.tile .failed {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+}
+.failure {
+  width: min(520px, 100% - 24px);
+  margin: 24px auto;
+  padding: 12px 20px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  text-align: center;
+}
+.failure > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 14px;
 }
 .viewport {
   position: relative;
@@ -480,6 +626,10 @@ th {
   flex: 1;
   min-height: 0;
 }
+/* The frame takes its height from the stage, so the stage must not take it from the frame. */
+.view .stage {
+  flex-basis: 0;
+}
 
 .spinner {
   display: inline-block;
@@ -499,6 +649,8 @@ th {
   align-items: center;
   justify-content: center;
   gap: 14px;
+  padding: 24px;
+  text-align: center;
   background: var(--bg);
   transition: opacity 200ms;
 }
@@ -521,8 +673,10 @@ th {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  * {
-    animation-duration: 3s !important;
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
     transition: none !important;
   }
 }
@@ -566,10 +720,49 @@ th {
     overflow: hidden;
     clip-path: inset(50%);
   }
+  /* Less room around the arrow, so that the name of a size fits at the larger text of touch. */
   #size select {
-    max-width: 130px;
+    max-width: 144px;
+    padding: 0 26px 0 8px;
+    background-position: right 8px center;
   }
   .options {
     grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  }
+}
+
+/* A finger needs a larger target, and a phone zooms in on a field with small text. */
+@media (pointer: coarse) {
+  button,
+  select,
+  .button,
+  summary,
+  nav a,
+  .states a,
+  .states button,
+  .code button,
+  #home,
+  .switch,
+  input[type="text"],
+  input[type="number"],
+  input[type="search"] {
+    min-height: 44px;
+  }
+  #menu-button,
+  .notice button,
+  #home,
+  .switch {
+    min-width: 44px;
+  }
+  nav a,
+  .states a {
+    display: flex;
+    align-items: center;
+  }
+  select,
+  input[type="text"],
+  input[type="number"],
+  input[type="search"] {
+    font-size: 16px;
   }
 }

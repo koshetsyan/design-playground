@@ -1,0 +1,118 @@
+import { expect, holdBack, shownFrame, test } from "../support/playground.js";
+
+const panel = (page) => page.locator("main .failure");
+const retry = (page) => page.getByRole("button", { name: "Try again" });
+
+test("a list that does not load says why, and can be tried again", async ({ page }) => {
+  await page.route("**/manifest.json", (route) => route.fulfill({ status: 503 }), { times: 1 });
+  await page.goto("./");
+
+  await expect(page.locator("#boot-text")).toHaveText("The list of entries did not load");
+  await expect(page.locator("#boot-reason")).toHaveText("The server answered 503.");
+
+  await retry(page).click();
+
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("All components");
+});
+
+test("an entry that fails says why, as text, and the rest keeps working", async ({ page, serveFixture }) => {
+  const address = await serveFixture("failing");
+
+  await page.goto(`${address}?entry=components/throws`);
+
+  await expect(panel(page)).toContainText("This entry did not load.");
+  await expect(panel(page)).toContainText("<b>Broken</b> on purpose.");
+  await expect(panel(page).locator("b")).toHaveCount(0);
+  await expect(panel(page).getByRole("link", { name: "Open alone" })).toHaveAttribute(
+    "href",
+    "throws.html?entry=components%2Fthrows&state=default&theme=light",
+  );
+
+  // Another state of the same entry is a new try.
+  await page.getByRole("button", { name: "Works" }).click();
+  await expect(shownFrame(page).getByText("Drawn")).toBeVisible();
+  await expect(panel(page)).toHaveCount(0);
+
+  await page.getByRole("link", { name: "Missing" }).click();
+  await expect(panel(page)).toContainText("No such file: /gone.html.");
+});
+
+test("“Try again” loads the entry anew", async ({ page, serveFixture }) => {
+  await page.goto(`${await serveFixture("failing")}?entry=components/flaky`);
+
+  await retry(page).click();
+
+  await expect(shownFrame(page).getByText("Drawn")).toBeVisible();
+  await expect(panel(page)).toHaveCount(0);
+});
+
+test("a change that a page fails on shows the panel, and the next change loads anew", async ({
+  page,
+  serveFixture,
+}) => {
+  await page.goto(`${await serveFixture("failing")}?entry=components/late`);
+  await expect(shownFrame(page).getByText("Drawn")).toBeVisible();
+
+  await page.getByLabel("loud").check();
+  await expect(panel(page)).toContainText("Too loud.");
+  // It opens what failed, the change included.
+  await expect(panel(page).getByRole("link", { name: "Open alone" })).toHaveAttribute("href", /c\.loud=true/);
+
+  await page.getByLabel("loud").uncheck();
+  await expect(shownFrame(page).getByText("Drawn")).toBeVisible();
+});
+
+test("a page that never says it is ready fails after the time limit", async ({ page, serveFixture }) => {
+  const address = await serveFixture("failing");
+
+  await page.clock.install();
+  await page.goto(`${address}?entry=components/silent`);
+  await expect(page.locator("main iframe.pending")).toBeAttached();
+
+  await page.clock.fastForward(14_000);
+  await expect(panel(page)).toHaveCount(0);
+
+  await page.clock.fastForward(2_000);
+  await expect(panel(page)).toContainText("It did not say it was ready within 15 seconds.");
+});
+
+test("a card whose thumbnail fails says so, and still opens", async ({ page, serveFixture }) => {
+  await page.goto(await serveFixture("failing"));
+
+  const card = page.locator("main .tile").filter({ hasText: "Throws" });
+
+  await expect(card).toContainText("Did not load");
+  await card.click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Throws");
+});
+
+test("of two quick choices, the last one is shown", async ({ page, serveFixture }) => {
+  await page.goto(`${await serveFixture("failing")}?entry=components/good`);
+  await expect(shownFrame(page).getByText("State one")).toBeVisible();
+
+  const release = await holdBack(page, /good\.html\?.*state=two/);
+
+  await page.getByRole("button", { name: "Two" }).click();
+  await page.getByRole("button", { name: "Three" }).click();
+  await expect(shownFrame(page).getByText("State three")).toBeVisible();
+  release();
+
+  await expect(page.locator("main iframe")).toHaveCount(1);
+  await expect(shownFrame(page).getByText("State three")).toBeVisible();
+});
+
+test("a late failure of the shown frame leaves the one on its way alone", async ({ page, serveFixture }) => {
+  await page.goto(`${await serveFixture("failing")}?entry=components/good`);
+  await expect(shownFrame(page).getByText("State one")).toBeVisible();
+
+  const release = await holdBack(page, /good\.html\?.*state=two/);
+
+  await page.getByRole("button", { name: "Two" }).click();
+  await shownFrame(page)
+    .locator("html")
+    .evaluate((root) => root.setAttribute("data-preview-error", "Late."));
+  release();
+
+  await expect(shownFrame(page).getByText("State two")).toBeVisible();
+  await expect(panel(page)).toHaveCount(0);
+});

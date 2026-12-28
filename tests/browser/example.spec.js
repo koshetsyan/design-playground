@@ -3,13 +3,10 @@ import path from "node:path";
 
 import { makeFrameAddress, readEntries } from "../../kit/browser/entries.js";
 import { EXAMPLE } from "../support/folder.mjs";
-import { expect, test } from "../support/playground.js";
+import { expect, shownFrame, test } from "../support/playground.js";
 
 const manifest = JSON.parse(await readFile(path.join(EXAMPLE, "manifest.json"), "utf8"));
 const { entries, problems } = readEntries(manifest);
-
-// The frame on show: the next one loads beside it, hidden, until it is drawn.
-const shownFrame = (page) => page.locator("main iframe:not(.pending)").contentFrame();
 
 const markWindow = (frame) => frame.locator("html").evaluate(() => (window.isSameLoad = true));
 const hasMark = (frame) => frame.locator("html").evaluate(() => window.isSameLoad === true);
@@ -53,7 +50,7 @@ test("the workbench shows the overview and opens an entry", async ({ page }) => 
 });
 
 test("an option and the theme reach the live frame with no load", async ({ page }) => {
-  await page.goto("./?id=components/button&theme=light");
+  await page.goto("./?entry=components/button&theme=light");
 
   const frame = shownFrame(page);
 
@@ -77,7 +74,7 @@ test("an option and the theme reach the live frame with no load", async ({ page 
 });
 
 test("a state loads anew, and what it sets wins over what was chosen", async ({ page }) => {
-  await page.goto("./?id=components/button&c.disabled=false&c.variant=secondary");
+  await page.goto("./?entry=components/button&c.disabled=false&c.variant=secondary");
   await expect(shownFrame(page).getByRole("button")).toHaveClass("button secondary");
 
   await page.getByRole("button", { name: "Disabled" }).click();
@@ -88,7 +85,7 @@ test("a state loads anew, and what it sets wins over what was chosen", async ({ 
 });
 
 test("a change of theme keeps what a person typed in a page", async ({ page }) => {
-  await page.goto("./?id=pages/sign-in&theme=light");
+  await page.goto("./?entry=pages/sign-in&theme=light");
 
   const frame = shownFrame(page);
 

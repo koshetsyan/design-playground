@@ -58,7 +58,7 @@ test("the workbench, a tool file, the list and a file of the folder come with th
   const { address } = await serve(context, folder);
   const served = [
     ["/", "text/html; charset=utf-8", /<div id="menu">/],
-    ["/?id=components/button", "text/html; charset=utf-8", /<div id="menu">/],
+    ["/?entry=components/button", "text/html; charset=utf-8", /<div id="menu">/],
     ["/kit/frame.js", "text/javascript; charset=utf-8", /export async function preview/],
     ["/manifest.json", "application/json; charset=utf-8", /^\{ "entries": \[\] \}$/],
     ["/pages/a%20page.html?theme=dark", "text/html; charset=utf-8", /^<p>A page<\/p>$/],

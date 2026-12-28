@@ -2,25 +2,38 @@
 // drawn, so switching never flashes a blank. The theme and the controls reach a drawn frame as a
 // message, with no load at all.
 
+import { readyLimitMs } from "./entries.js";
+
 const POLL_MS = 30;
 const SETTLE_MS = 60;
-const GIVE_UP_MS = 60_000;
 const SLOW_MS = 150;
+const NOT_READY = `It did not say it was ready within ${readyLimitMs / 1000} seconds.`;
 
 const pause = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 const nextPaint = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+/** Why the page of a frame failed, null when it drew, and undefined while it has said neither. */
+function readMark(frame) {
+  const root = frame.contentDocument?.documentElement;
+
+  if (root?.hasAttribute("data-preview-error")) return root.getAttribute("data-preview-error");
+
+  return root?.hasAttribute("data-preview-ready") ? null : undefined;
+}
 
 export class Preview {
   /**
    * `height` is "content" to follow the entry, or "fill" to take the box it is given. `minHeight`
    * leaves room for what floats above the content; `thumbnail` tells the frame to center it.
+   * `onFailure` is told why, once for each load that fails.
    */
-  constructor({ title, width = "fill", height = "content", minHeight = 0, thumbnail = false }) {
+  constructor({ title, width = "fill", height = "content", minHeight = 0, thumbnail = false, onFailure = () => {} }) {
     this.title = title;
     this.minHeight = minHeight;
     this.thumbnail = thumbnail;
     this.width = width;
     this.height = height;
+    this.onFailure = onFailure;
     this.contentHeight = 80;
     this.request = 0;
     this.shown = null;
@@ -29,17 +42,23 @@ export class Preview {
 
     this.element = document.createElement("div");
     this.element.className = "preview";
+    this.stage = document.createElement("div");
+    this.stage.className = "stage";
     this.viewport = document.createElement("div");
     this.viewport.className = "viewport";
     this.spinner = document.createElement("span");
     this.spinner.className = "spinner";
-    this.element.append(this.viewport, this.spinner);
+    this.note = document.createElement("p");
+    this.note.className = "width-note";
+    this.note.hidden = true;
+    this.stage.append(this.viewport, this.spinner);
+    this.element.append(this.stage, this.note);
 
     this.observer = new ResizeObserver(() => this.fit());
-    this.observer.observe(this.element);
+    this.observer.observe(this.stage);
   }
 
-  /** Resolves once the entry at `address` is on screen. */
+  /** Resolves once the entry at `address` is on screen, or has failed. */
   async load(address) {
     const request = ++this.request;
 
@@ -52,22 +71,30 @@ export class Preview {
     frame.inert = true;
     frame.src = address;
     this.pending = frame;
+    this.latest = null;
+    if (!this.shown) this.stage.append(this.spinner);
     this.viewport.append(frame);
     this.fit();
 
     const slow = setTimeout(() => this.element.classList.add("busy"), SLOW_MS);
-    const deadline = Date.now() + GIVE_UP_MS;
+    const deadline = Date.now() + readyLimitMs;
+    let failure;
 
-    while (request === this.request && Date.now() < deadline) {
-      if (frame.contentDocument?.documentElement?.hasAttribute("data-preview-ready")) break;
+    while (request === this.request) {
+      failure = readMark(frame);
+      if (failure !== undefined || Date.now() >= deadline) break;
       await pause(POLL_MS);
     }
 
-    if (this.thumbnail) frame.contentDocument?.documentElement.setAttribute("data-preview-thumbnail", "");
-    await pause(SETTLE_MS);
-    await nextPaint();
+    if (failure === null) {
+      if (this.thumbnail) frame.contentDocument?.documentElement.setAttribute("data-preview-thumbnail", "");
+      await pause(SETTLE_MS);
+      await nextPaint();
+    }
+
     clearTimeout(slow);
     if (request !== this.request) return;
+    if (failure !== null) return this.fail(failure ?? NOT_READY);
 
     this.shown?.remove();
     this.shown = frame;
@@ -78,13 +105,40 @@ export class Preview {
     this.element.classList.remove("busy");
     this.follow(frame);
     if (this.latest) this.send(this.latest);
+    this.watchForFailure(frame);
   }
 
-  /** Changes the theme and the controls. False where the frame cannot take them without a load. */
+  // The frame goes, so that the next choice loads anew.
+  fail(reason) {
+    this.viewport.replaceChildren();
+    this.shown = null;
+    this.pending = null;
+    this.spinner.remove();
+    this.element.classList.remove("busy");
+    this.fit();
+    this.onFailure(reason);
+  }
+
+  // A page can also fail after it has drawn, such as on a change of an option. A frame that another
+  // is about to replace says nothing worth keeping.
+  watchForFailure(frame) {
+    const root = frame.contentDocument.documentElement;
+    const check = () => {
+      if (this.shown === frame && !this.pending && root.hasAttribute("data-preview-error")) this.fail(readMark(frame));
+    };
+
+    new frame.contentWindow.MutationObserver(check).observe(root, { attributeFilter: ["data-preview-error"] });
+    check();
+  }
+
+  /**
+   * Changes the theme and the controls. False where only a load can show them: no frame is on screen
+   * or on its way.
+   */
   update(theme, values) {
     this.latest = { theme, values };
 
-    return this.send(this.latest);
+    return this.send(this.latest) || this.pending !== null;
   }
 
   send(change) {
@@ -130,14 +184,25 @@ export class Preview {
   }
 
   fit() {
-    const room = this.element.clientWidth;
+    const room = this.stage.clientWidth;
 
     if (room === 0) return;
 
     const width = this.width === "fill" ? room : Number(this.width);
     const scale = Math.min(1, room / width);
+    const hasFrame = this.viewport.children.length > 0;
+
+    this.note.hidden = !hasFrame || scale === 1;
+    this.note.textContent = `${width} px wide, shown at ${Math.floor(scale * 100)}%`;
+
+    if (!hasFrame) {
+      this.viewport.style.height = "0";
+
+      return;
+    }
+
     const height =
-      this.height === "fill" ? this.element.clientHeight / scale : Math.max(this.contentHeight, this.minHeight);
+      this.height === "fill" ? this.stage.clientHeight / scale : Math.max(this.contentHeight, this.minHeight);
 
     this.viewport.style.width = `${width * scale}px`;
     this.viewport.style.height = `${height * scale}px`;
