@@ -79,19 +79,32 @@ Every field is in [`kit/CONTRACT.md`](kit/CONTRACT.md).
 
 ## Screenshots and checks
 
-With a playground running:
+These commands read the folder themselves, with no playground running. They draw with Chromium:
 
 ```bash
 pnpm exec playwright install chromium
 ```
 
+Every state and screen of every entry, drawn once, with each one that fails:
+
 ```bash
-pnpm shoot
+node kit/cli.mjs check examples/basic
 ```
 
-It saves one screenshot for each entry, state, width and theme into `shots/`, and writes
-`shots/report.json` with sideways overflow, targets under 24×24, accessibility violations and page
-errors.
+Pictures in `shots/`, with sideways overflow, small targets too close, accessibility violations and
+page errors, as text and in `shots/report.json`:
+
+```bash
+node kit/cli.mjs shoot examples/basic --width=390,1440
+```
+
+An entry against a running page, with the difference and both pictures in `compared/`:
+
+```bash
+node kit/cli.mjs compare examples/basic <id> <address>
+```
+
+`node kit/cli.mjs` alone prints every command and its options.
 
 ## Change the tool
 

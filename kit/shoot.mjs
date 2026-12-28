@@ -1,115 +1,129 @@
-import AxeBuilder from "@axe-core/playwright";
-import { chromium } from "playwright";
-// Screenshots and checks entries of a running preview. It knows the preview only through
-// manifest.json and the frame addresses, so it works against any application that serves them.
-//
-//   node shoot.mjs [id ...] [--state=a,b] [--width=390,1440] [--theme=light] [--out=dir] [--base=url]
-//     [--option=open=true,size=sm]
+// Pictures of the chosen views, and what is wrong with each, as text and in report.json.
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import { makeFrameAddress, readEntries } from "./browser/entries.js";
+import AxeBuilder from "@axe-core/playwright";
 
-const flags = Object.fromEntries(
-  process.argv
-    .slice(2)
-    .filter((argument) => argument.startsWith("--") && argument.includes("="))
-    .map((argument) => {
-      const at = argument.indexOf("=");
+import { firstLine, inTime, LIMIT, openDrawer, PICTURE } from "./draw.mjs";
+import { checkChoices, chooseEntries, countOf, listReasons, listViews, nameView, THEMES } from "./views.mjs";
 
-      return [argument.slice(2, at), argument.slice(at + 1)];
-    }),
-);
-const ids = process.argv.slice(2).filter((argument) => !argument.startsWith("--"));
-// A trailing slash, so that a path in the address is kept.
-const base = `${(flags.base ?? "http://127.0.0.1:4400").replace(/\/$/, "")}/`;
-const out = path.resolve(flags.out ?? "shots");
-const manifest = readEntries(await (await fetch(new URL("manifest.json", base))).json());
-const unknown = ids.filter((id) => !manifest.entries.some((entry) => entry.id === id));
+// Rules about a whole page, which a component on its own cannot keep.
+const PAGE_RULES = ["landmark-one-main", "page-has-heading-one", "region"];
 
-if (unknown.length > 0) throw new Error(`No such entry: ${unknown.join(", ")}`);
+const NO_FAULTS = { overflow: 0, targets: [], accessibility: [] };
 
-// Options to draw every entry with, such as `open=true` for what floats above the page.
-const values = Object.fromEntries((flags.option?.split(",") ?? []).map((pair) => pair.split("=")));
-const widths = flags.width ? flags.width.split(",").map(Number) : manifest.widths;
-const themes = flags.theme ? flags.theme.split(",") : ["light", "dark"];
-const browser = await chromium.launch();
-const report = [];
+async function findFaults(page, kind) {
+  const overflow = await page.evaluate(() => {
+    const root = document.documentElement;
 
-for (const entry of manifest.entries.filter((candidate) => ids.length === 0 || ids.includes(candidate.id))) {
-  const states = entry.states.filter((state) => !flags.state || flags.state.split(",").includes(state.id));
+    return Math.max(0, root.scrollWidth - root.clientWidth);
+  });
+  const isWholePage = kind === "page" || kind === "prototype";
+  const rules = Object.fromEntries((isWholePage ? [] : PAGE_RULES).map((rule) => [rule, { enabled: false }]));
 
-  for (const state of states) {
-    for (const width of widths) {
-      for (const theme of themes) {
-        const context = await browser.newContext({
-          viewport: { width, height: width < 700 ? 844 : 900 },
-          hasTouch: width < 700,
-          isMobile: width < 700,
-          reducedMotion: "reduce",
-        });
-        const page = await context.newPage();
-        const errors = [];
+  // One call, since `disableRules` would replace what turns this rule on.
+  rules["target-size"] = { enabled: true };
 
-        page.on("pageerror", (error) => errors.push(error.message));
-        page.on("console", (message) => message.type() === "error" && errors.push(message.text()));
-        const address = makeFrameAddress(entry, { state: state.id, theme, values });
+  const { violations } = await new AxeBuilder({ page }).options({ rules }).analyze();
+  const listSelectors = (violation) => violation.nodes.map((node) => node.target.flat().join(" "));
 
-        await page.goto(new URL(address, base).href, { waitUntil: "load" });
-        // A dev server keeps a socket open, so "network idle" never comes. Wait for the frame to say
-        // it has drawn, then for the fake data, which answers at once.
-        // An entry that never draws is a finding, not a reason to stop the run.
-        await page
-          .waitForSelector("html[data-preview-ready]", { state: "attached", timeout: 60_000 })
-          .catch(() => errors.push("the frame never set data-preview-ready"));
-        await page.evaluate(() => document.fonts.ready);
-        await page.waitForTimeout(1200);
+  return {
+    overflow,
+    targets: violations.filter((violation) => violation.id === "target-size").flatMap(listSelectors),
+    accessibility: violations
+      .filter((violation) => violation.id !== "target-size")
+      .map((violation) => `${violation.id} (${violation.impact}): ${listSelectors(violation).join(", ")}`),
+  };
+}
 
-        const name = `${entry.id.replace("/", "-")}--${state.id}--${width}-${theme}.png`;
+/** One row of the report, with the picture saved in `out`. */
+async function shootView(drawEntry, view, out) {
+  const { entry, state, screen, width, theme } = view;
+  const { page, failure, errors } = await drawEntry(entry, view);
 
-        await mkdir(out, { recursive: true });
-        await page.screenshot({ path: path.join(out, name), fullPage: true });
+  let reason = failure;
+  let faults = NO_FAULTS;
 
-        const layout = await page.evaluate(() => ({
-          overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-          smallTargets: [...document.querySelectorAll("button,a[href],input,select,textarea,[role=tab]")]
-            .filter(
-              (element) => element.checkVisibility({ visibilityProperty: true }) && !element.closest("nextjs-portal"),
-            )
-            .map((element) => ({ element, box: element.getBoundingClientRect() }))
-            .filter(({ box }) => box.width > 1 && box.height > 1 && (box.width < 24 || box.height < 24))
-            .map(
-              ({ element, box }) =>
-                `${element.getAttribute("aria-label") ?? element.textContent.trim().slice(0, 40)} ${Math.round(box.width)}x${Math.round(box.height)}`,
-            ),
-        }));
-        const isWholePage = entry.kind === "page" || entry.kind === "prototype";
-        const rules = isWholePage ? [] : ["landmark-one-main", "page-has-heading-one", "region"];
-        const axe = await new AxeBuilder({ page }).disableRules(rules).exclude("nextjs-portal").analyze();
-
-        report.push({
-          id: entry.id,
-          state: state.id,
-          width,
-          theme,
-          screenshot: name,
-          ...layout,
-          accessibility: axe.violations.map(
-            (violation) => `${violation.id} (${violation.impact}): ${violation.nodes.length}`,
-          ),
-          errors,
-        });
-        await context.close();
+  try {
+    if (reason === null) {
+      // A page can stop after it has drawn, and then it answers nothing.
+      try {
+        faults = await inTime(findFaults(page, entry.kind), `It stopped answering within ${LIMIT}.`);
+      } catch (error) {
+        reason = firstLine(error.message);
       }
     }
+
+    let screenshot = "";
+    let picture = null;
+
+    try {
+      picture = await inTime(page.screenshot(PICTURE), `Its picture was not taken within ${LIMIT}.`);
+    } catch (error) {
+      reason ??= firstLine(error.message);
+    }
+
+    // A folder that cannot be written is the command's fault and not the entry's, so it is not caught.
+    if (picture) {
+      screenshot = `${nameView(view)}.png`;
+      await writeFile(path.join(out, screenshot), picture);
+    }
+
+    return { id: entry.id, state, screen, width, theme, screenshot, failure: reason, ...faults, errors: [...errors] };
+  } finally {
+    await page.context().close();
   }
 }
 
-await browser.close();
-await writeFile(path.join(out, "report.json"), JSON.stringify(report, null, 2));
+/** The findings of a row as text, or nothing. */
+function describeFindings({ failure, overflow, targets, accessibility, errors }) {
+  const reasons = listReasons(failure, errors);
 
-const failing = report.filter(
-  (row) => row.overflow > 0 || row.smallTargets.length || row.accessibility.length || row.errors.length,
-);
+  return [
+    failure !== null && `did not draw: ${reasons.shift()}`,
+    overflow > 0 && `${overflow} px of sideways overflow`,
+    targets.length > 0 && `small targets too close: ${targets.join(", ")}`,
+    ...accessibility,
+    ...reasons.map((reason) => `error: ${reason}`),
+  ]
+    .filter(Boolean)
+    .join("; ");
+}
 
-console.log(`${report.length} screenshots in ${out}; ${failing.length} with findings (report.json)`);
+export async function takeScreenshots(settings) {
+  const { folder, list, ids, states, screens, values, widths = list.widths, themes = THEMES } = settings;
+  const entries = chooseEntries(list, ids);
+
+  checkChoices(entries, { states, screens, values });
+
+  const views = listViews(entries, { states, screens }).flatMap((view) =>
+    widths.flatMap((width) => themes.map((theme) => ({ ...view, width, theme, values }))),
+  );
+  const out = path.resolve(settings.out);
+  const drawer = await openDrawer({ folder });
+  const rows = [];
+  let withFindings = 0;
+
+  try {
+    await mkdir(out, { recursive: true });
+
+    for (const view of views) {
+      const row = await shootView(drawer.drawEntry, view, out);
+      const findings = describeFindings(row);
+
+      rows.push(row);
+      if (!findings) continue;
+      withFindings += 1;
+      console.log(`${nameView(view)}: ${findings}`);
+    }
+  } finally {
+    await drawer.close();
+  }
+
+  await writeFile(path.join(out, "report.json"), `${JSON.stringify(rows, null, 2)}\n`);
+  const taken = rows.filter((row) => row.screenshot !== "").length;
+
+  console.log(`${countOf(taken, "screenshot")} in ${out}; ${withFindings} with findings (report.json)`);
+
+  return list.problems.length > 0 || rows.some((row) => row.failure !== null) ? 1 : 0;
+}

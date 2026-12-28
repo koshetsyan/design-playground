@@ -1,4 +1,5 @@
 node_modules/
 shots/
+compared/
 test-results/
 playwright-report/

@@ -33,14 +33,16 @@ export const test = base.extend({
   // Serves one of the folders of tests/fixtures.
   serveFixture: ({ serveFolder }, use) =>
     use((name) => serveFolder(fileURLToPath(new URL(`../fixtures/${name}`, import.meta.url)))),
-  // Serves files made for one test.
-  serveFiles: async ({ serveFolder }, use) => {
+  // Makes a folder of files for one test.
+  makeFiles: async ({}, use) => {
     const cleanups = [];
     const context = { after: (cleanup) => cleanups.push(cleanup) };
 
-    await use(async (files) => serveFolder(await makeFolder(context, files)));
+    await use((files) => makeFolder(context, files));
     for (const cleanup of cleanups.reverse()) await cleanup();
   },
+  // Serves files made for one test.
+  serveFiles: ({ makeFiles, serveFolder }, use) => use(async (files) => serveFolder(await makeFiles(files))),
 });
 
 /** The frame on show. The next one loads beside it, hidden, until it is drawn. */

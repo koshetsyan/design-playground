@@ -33,7 +33,7 @@ function startServe(context, ...args) {
   child.stdout.on("data", (chunk) => (output += chunk));
   child.stderr.on("data", (chunk) => (output += chunk));
 
-  return async (pattern) => {
+  const wait = async (pattern) => {
     for (let attempt = 0; attempt < 500; attempt += 1) {
       const found = output.match(pattern);
 
@@ -43,6 +43,10 @@ function startServe(context, ...args) {
 
     throw new Error(`No ${pattern} in: ${output}`);
   };
+
+  wait.child = child;
+
+  return wait;
 }
 
 const ADDRESS = /Design playground: (http:\/\/127\.0\.0\.1:\d+\/) /;
@@ -81,6 +85,12 @@ test("list names each problem, lists the right entries and ends with 1", async (
     stderr: problems,
   });
   assert.deepEqual(await run("list", folder, "components/wrong"), { code: 1, stdout: "", stderr: problems });
+});
+
+test("a list that starts with a byte order mark is read, as the workbench reads it", async (context) => {
+  const folder = await makeFolder(context, { "manifest.json": `\uFEFF${JSON.stringify({ entries: [ENTRY] })}` });
+
+  assert.deepEqual(await run("list", folder), { code: 0, stdout: "components/card\tCard\t1 state\n", stderr: "" });
 });
 
 test("a list that is not JSON, or has no entries, ends with 1 and the reason", async (context) => {
@@ -126,6 +136,18 @@ test("serve prints its address and serves the folder", async (context) => {
   const answer = await fetch(new URL("manifest.json", address));
 
   assert.equal(answer.status, 200);
+});
+
+test("serve ends with 0 when it is asked to stop", async (context) => {
+  for (const signal of ["SIGTERM", "SIGINT"]) {
+    const wait = startServe(context, EXAMPLE, "--port=0");
+
+    await wait(ADDRESS);
+    const ended = new Promise((resolve) => wait.child.once("exit", (code, killedBy) => resolve({ code, killedBy })));
+
+    wait.child.kill(signal);
+    assert.deepEqual(await ended, { code: 0, killedBy: null }, signal);
+  }
 });
 
 test("serve says once what is wrong with the list, and still serves", async (context) => {
