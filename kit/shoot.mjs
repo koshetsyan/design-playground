@@ -1,12 +1,14 @@
 import AxeBuilder from "@axe-core/playwright";
-import { chromium } from "@playwright/test";
+import { chromium } from "playwright";
 // Screenshots and checks entries of a running preview. It knows the preview only through
-// /manifest.json and the frame addresses, so it works against any application that serves them.
+// manifest.json and the frame addresses, so it works against any application that serves them.
 //
 //   node shoot.mjs [id ...] [--state=a,b] [--width=390,1440] [--theme=light] [--out=dir] [--base=url]
 //     [--option=open=true,size=sm]
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+
+import { makeFrameAddress, readEntries } from "./browser/entries.js";
 
 const flags = Object.fromEntries(
   process.argv
@@ -19,17 +21,18 @@ const flags = Object.fromEntries(
     }),
 );
 const ids = process.argv.slice(2).filter((argument) => !argument.startsWith("--"));
-const base = flags.base ?? "http://localhost:4400";
+// A trailing slash, so that a path in the address is kept.
+const base = `${(flags.base ?? "http://127.0.0.1:4400").replace(/\/$/, "")}/`;
 const out = path.resolve(flags.out ?? "shots");
-const manifest = await (await fetch(`${base}/manifest.json`)).json();
+const manifest = readEntries(await (await fetch(new URL("manifest.json", base))).json());
 const unknown = ids.filter((id) => !manifest.entries.some((entry) => entry.id === id));
 
 if (unknown.length > 0) throw new Error(`No such entry: ${unknown.join(", ")}`);
 
 // Options to draw every entry with, such as `open=true` for what floats above the page.
-const options = (flags.option?.split(",") ?? []).map((pair) => `&c.${pair}`).join("");
+const values = Object.fromEntries((flags.option?.split(",") ?? []).map((pair) => pair.split("=")));
 const widths = flags.width ? flags.width.split(",").map(Number) : manifest.widths;
-const themes = flags.theme ? flags.theme.split(",") : manifest.themes;
+const themes = flags.theme ? flags.theme.split(",") : ["light", "dark"];
 const browser = await chromium.launch();
 const report = [];
 
@@ -50,7 +53,9 @@ for (const entry of manifest.entries.filter((candidate) => ids.length === 0 || i
 
         page.on("pageerror", (error) => errors.push(error.message));
         page.on("console", (message) => message.type() === "error" && errors.push(message.text()));
-        await page.goto(`${base}${entry.frame}?state=${state.id}&theme=${theme}${options}`, { waitUntil: "load" });
+        const address = makeFrameAddress(entry, { state: state.id, theme, values });
+
+        await page.goto(new URL(address, base).href, { waitUntil: "load" });
         // A dev server keeps a socket open, so "network idle" never comes. Wait for the frame to say
         // it has drawn, then for the fake data, which answers at once.
         // An entry that never draws is a finding, not a reason to stop the run.
@@ -78,7 +83,7 @@ for (const entry of manifest.entries.filter((candidate) => ids.length === 0 || i
                 `${element.getAttribute("aria-label") ?? element.textContent.trim().slice(0, 40)} ${Math.round(box.width)}x${Math.round(box.height)}`,
             ),
         }));
-        const isWholePage = (entry.kind === "page" || entry.kind === "prototype") && !entry.fragment;
+        const isWholePage = entry.kind === "page" || entry.kind === "prototype";
         const rules = isWholePage ? [] : ["landmark-one-main", "page-has-heading-one", "region"];
         const axe = await new AxeBuilder({ page }).disableRules(rules).exclude("nextjs-portal").analyze();
 

@@ -4,9 +4,11 @@ A small web app for seeing and testing a design system: every component with its
 and whole pages over made-up data, at any screen width, light and dark. It shows a design system; it
 is not one.
 
-It is early. It has been tried with a Next.js application and with the plain HTML example here.
+It is early.
 
 ## Run it on its own
+
+It needs Node.js 24 or newer.
 
 ```bash
 git clone https://github.com/koshetsyan/design-playground
@@ -24,13 +26,20 @@ pnpm install
 pnpm start
 ```
 
-Open http://localhost:4400. To serve your own folder:
+Open http://127.0.0.1:4400. It shows `examples/basic`. To serve your own folder:
 
 ```bash
-node kit/server.mjs path/to/folder
+node kit/cli.mjs serve path/to/folder
 ```
 
-It listens to this computer only. Add `--host=0.0.0.0` in a container.
+It listens to this computer only. Add `--host=0.0.0.0` in a container, and `--port` for another
+port.
+
+To see the entries of a folder, and what is wrong with its list:
+
+```bash
+node kit/cli.mjs list path/to/folder
+```
 
 ## Make your own entry
 
@@ -44,18 +53,18 @@ working one. An entry names its page, its states and its options:
   "title": "Button",
   "group": "Actions",
   "about": "Starts an action.",
-  "frame": "/button.html",
+  "frame": "button.html",
   "states": [{ "id": "default", "title": "One button" }],
   "controls": { "label": { "kind": "text", "initial": "Save", "about": "The words on it." } }
 }
 ```
 
-The page draws it, and `frame.js` does the rest:
+The page draws it, and the helper does the rest:
 
 ```html
 <div data-preview-content></div>
 <script type="module">
-  import { preview } from "/kit/frame.js";
+  import { preview } from "./kit/frame.js";
 
   preview(({ state, values }) => {
     document.querySelector("[data-preview-content]").textContent = values.label;
@@ -65,41 +74,9 @@ The page draws it, and `frame.js` does the rest:
 
 Every field is in [`kit/CONTRACT.md`](kit/CONTRACT.md).
 
-## Add it to a project
-
-Copy the `kit/` folder into the project and serve the addresses in
-[`kit/CONTRACT.md`](kit/CONTRACT.md) from the application's own development server, so that the
-components you see are the real ones. In a JavaScript server, `serve.mjs` answers the workbench's
-files. In Next.js:
-
-```ts
-// app/route.ts
-import path from "node:path";
-import { readWorkbenchFile } from "../kit/serve.mjs";
-
-export function GET() {
-  return readWorkbenchFile(path.join(process.cwd(), "kit"), "index.html");
-}
-```
-
-```ts
-// app/kit/[file]/route.ts
-import path from "node:path";
-import { readWorkbenchFile } from "../../../kit/serve.mjs";
-
-export async function GET(_request: Request, context: { params: Promise<{ file: string }> }) {
-  return readWorkbenchFile(path.join(process.cwd(), "kit"), (await context.params).file);
-}
-```
-
-`highlightCode`, also in `serve.mjs`, answers `/highlight` with Shiki, to color the code.
-
-The project then writes its own `/manifest.json` and one frame page for each entry. Another stack
-serves the same addresses its own way.
-
 ## Screenshots and checks
 
-With a preview running:
+With a playground running:
 
 ```bash
 pnpm exec playwright install chromium
@@ -113,10 +90,29 @@ It saves one screenshot for each entry, state, width and theme into `shots/`, an
 `shots/report.json` with sideways overflow, targets under 24×24, accessibility violations and page
 errors.
 
+## Change the tool
+
+```bash
+pnpm format:check
+```
+
+```bash
+pnpm test:unit
+```
+
+```bash
+pnpm exec playwright install --with-deps chromium firefox webkit
+```
+
+```bash
+pnpm test:browser
+```
+
 ## Not yet
 
-- The workbench reads inside the frames, so both must be served from one address. A separate
-  playground server cannot show another server's pages.
-- No container image or package: a project copies `kit/`.
-- No tests of its own.
-- Checked in Chromium only.
+- No container image.
+- No guide to add it to a project.
+
+## License
+
+[MIT](LICENSE)

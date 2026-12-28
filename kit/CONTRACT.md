@@ -1,22 +1,35 @@
-# Preview contract
+# The contract
 
-The files in this folder know no framework and no project. Copy them as they are. A project joins by
-serving what is below; how it renders is its own business. Without an application, `server.mjs`
-serves all of it from a folder, and `frame.js` does a frame's part for a plain page.
+The playground serves one folder of static files: `manifest.json`, which lists the entries, and the
+pages that it names. Any framework, or hand-written HTML, can make the folder. The addresses in it
+are relative, so the same folder works at the root of an address and under a path.
 
-## What a project serves
+`examples/basic` is a small folder that keeps the contract.
 
-### `GET /` and `GET /kit/<file>`
+## What is served
 
-The files of `workbench/`, with `index.html` at `/`. `serve.mjs` reads them for a JavaScript server.
+`design-playground serve <folder>` answers `GET` with files.
 
-### `GET /manifest.json`
+| Path             | Answer                  |
+| ---------------- | ----------------------- |
+| `/`              | The workbench           |
+| `/kit/<file>`    | A file of `kit/browser` |
+| `/manifest.json` | The folder's list       |
+| `/<file>`        | A file of the folder    |
+
+- `kit/` at the start of a path always means the tool's files, so a folder cannot use that name.
+- A missing file, a folder, a file or a folder whose name starts with a dot, and a link that leaves
+  the served folder are a 404. The page of a 404 carries the error mark.
+- The folder is read on each request, so it may be built while the server runs.
+- Any method but `GET` is a 405. There is no sign-in. The server listens to this computer only,
+  unless told otherwise.
+
+## `manifest.json`
 
 ```json
 {
   "title": "Acme design system",
   "widths": [320, 390, 768, 1024, 1440],
-  "themes": ["light", "dark"],
   "entries": [
     {
       "id": "components/button",
@@ -25,53 +38,121 @@ The files of `workbench/`, with `index.html` at `/`. `serve.mjs` reads them for 
       "group": "Actions",
       "about": "Starts an action.",
       "source": "src/components/button.tsx",
-      "states": [{ "id": "playground", "title": "Playground" }],
-      "controls": { "disabled": { "kind": "boolean", "initial": false } },
-      "code": "<Button{?disabled: disabled} />",
-      "frame": "/frame/components/button"
+      "frame": "button.html",
+      "states": [
+        { "id": "default", "title": "One button" },
+        { "id": "disabled", "title": "Disabled", "values": { "disabled": true } }
+      ],
+      "controls": {
+        "disabled": { "kind": "boolean", "initial": false, "about": "Cannot be pressed." }
+      },
+      "code": "<Button{?disabled: disabled} />"
     }
   ]
 }
 ```
 
-| Field       | Meaning                                                                                                                                                               |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `kind`      | The menu's section: `foundation`, `component`, `page` or `prototype`                                                                                                  |
-| `group`     | Optional. A folder inside the section                                                                                                                                 |
-| `states`    | At least one, the first is the default. Each may have `about`, `code`, `values` (options it sets, over what was chosen) and `every` (options it draws every value of) |
-| `controls`  | The options to tweak: `select` (with `options`), `boolean` or `text`, each with `initial` and `about`                                                                 |
-| `code`      | A snippet: `{name}` is an option's value, `{?name:text}` is kept while a boolean is on, `{?name=value:text}` while the option has that value                          |
-| `props`     | Props without an option: `name`, `type`, `about`                                                                                                                      |
-| `usage`     | Lines of guidance                                                                                                                                                     |
-| `height`    | The least height of the stage, for what floats above the page                                                                                                         |
-| `thumbnail` | Option values the overview's thumbnail is drawn with                                                                                                                  |
-| `fragment`  | A page that shows only part of one: whole-page accessibility rules are skipped for it                                                                                 |
+A field that is not in these tables is a mistake, so that a misspelled one is found.
 
-### `GET <frame>?state=<id>&theme=<name>&c.<option>=<value>`
+### The list
 
-- The entry alone, so the window's width is the entry's width.
-- A component is one live prototype. A state's `values` win over `c.<option>`.
-- The theme applied before the first paint. Fake data only; a load starts again from the state's
-  data.
-- `data-preview-ready` set on `<html>` once the entry is drawn.
-- For a component or a foundation, an element marked `data-preview-content`, whose height is the
-  entry's own.
-- Optional: `data-preview-live` on `<html>` while the frame listens for
-  `{ type: "preview:update", theme, values }`, and applies it without a load.
-- Optional: center the content while `<html>` has `data-preview-thumbnail`, which the overview sets.
+| Field     | Rule                                                                                          |
+| --------- | --------------------------------------------------------------------------------------------- |
+| `title`   | Optional. A non-empty string. Default `Design system`                                         |
+| `widths`  | Optional. Whole numbers from 240 to 2560, at least one. Default `[320, 390, 768, 1024, 1440]` |
+| `entries` | Required. An array of entries                                                                 |
 
-### `GET /highlight?code=<code>` (optional)
+### An entry
 
-The code as HTML, each token carrying `--shiki-light` and `--shiki-dark` colors. `highlightCode` in
-`serve.mjs` answers it with Shiki. Without it, code shows as plain text.
+| Field       | Rule                                                                                                       |
+| ----------- | ---------------------------------------------------------------------------------------------------------- |
+| `id`        | Required. Lowercase letters, digits and `-`, in parts divided by `/`. No two entries share one             |
+| `kind`      | Required. The menu's section: `foundation`, `component`, `page` or `prototype`                             |
+| `title`     | Required. A non-empty string                                                                               |
+| `about`     | Required. A non-empty string                                                                               |
+| `frame`     | Required. The page, a file of the folder: no scheme, no leading `/`, no `..`, `?` or `#`, not under `kit/` |
+| `states`    | Required. At least one state. The first is the default                                                     |
+| `group`     | Optional string. A folder inside the section                                                               |
+| `source`    | Optional string. Where the thing shown is written                                                          |
+| `controls`  | Optional. The options that a reader changes, by name. A name holds letters, digits and `_`                 |
+| `code`      | Optional string. A snippet, filled from the options (see below)                                            |
+| `props`     | Optional. Props without an option: `{ "name", "type", "about" }`, all strings                              |
+| `usage`     | Optional. Lines of guidance, as strings                                                                    |
+| `height`    | Optional number, 0 or more. The least height of the stage, for what floats above the page                  |
+| `thumbnail` | Optional. Option values that the overview's picture is drawn with                                          |
 
-## What the kit gives back
+In `code`, `{name}` is an option's value. `{?name:text}` stays while a boolean option is on, and
+`{?name=value:text}` while the option has that value.
 
-- `workbench/`: an overview, a page per component with its states, options, live prototype and code,
-  the foundations, and pages. Size and theme are picked in the header, and hold for every page. Its
-  address (`/?id=&state=&c.<option>=&theme=&width=`) reopens a view.
-- `shoot.mjs`:
-  `node shoot.mjs [id ...] [--state=a,b] [--width=390,1440] [--theme=light] [--option=open=true] [--out=dir] [--base=url]`.
-  One screenshot per entry, state, width and theme, and `report.json` with sideways overflow,
-  targets under 24×24, axe violations and page errors. It needs `@playwright/test` and
-  `@axe-core/playwright`.
+### A state
+
+| Field    | Rule                                                                                                  |
+| -------- | ----------------------------------------------------------------------------------------------------- |
+| `id`     | Required. Lowercase letters, digits and `-`. No two states of an entry share one                      |
+| `title`  | Required. A non-empty string                                                                          |
+| `about`  | Optional string                                                                                       |
+| `code`   | Optional string. A snippet in place of the entry's                                                    |
+| `values` | Optional. Option values that the state sets. Each name is a control, and each value fits that control |
+| `every`  | Optional. Names of controls whose every value the state shows                                         |
+
+### A control
+
+| Field     | Rule                                                                       |
+| --------- | -------------------------------------------------------------------------- |
+| `kind`    | Required: `select`, `boolean` or `text`                                    |
+| `about`   | Required. What the option does, as a non-empty string                      |
+| `initial` | Required. A value that fits: one of the options, `true` or `false`, a text |
+| `options` | For a `select` alone, and required there: at least one non-empty string    |
+
+### Problems
+
+An entry that breaks a rule is left out, and the others stay. Each wrong entry gives one problem:
+its id, the first wrong field and what is wrong, such as
+`components/button: controls.size.initial: must be one of small, large`. An entry with no usable id
+is named by its place, such as `entries[2]`. Two entries with one id are both left out. A wrong
+field of the list itself takes its default.
+
+`design-playground list <folder>` prints the problems, and `serve` prints them once when it starts.
+
+## An entry's page
+
+The playground opens `<frame>?entry=<id>&state=<id>&theme=<light|dark>&c.<option>=<value>`. The page
+shows the entry alone, so the window's width is the entry's width. It uses made-up data only, and a
+load starts again from the state's data.
+
+The page imports the helper by an address relative to itself, `./kit/frame.js` at the folder's root:
+
+```html
+<div data-preview-content></div>
+<script type="module">
+  import { preview } from "./kit/frame.js";
+
+  preview(({ state, values }) => {
+    document.querySelector("[data-preview-content]").textContent = `${state}: ${values.label}`;
+  });
+</script>
+```
+
+`preview(draw)` does the rest:
+
+- It sets `data-theme` on `<html>` to `light` or `dark`.
+- It calls `draw` with `{ entry, state, values }`. A value is what the state sets, else what the
+  reader chose, else the initial value. A boolean option is `true` or `false`.
+- It calls `draw` again on every change of theme or options, with no load, and one draw at a time.
+  `draw` may return a promise. A later draw must not wipe what a person typed.
+- It sets the marks below.
+
+A page with nothing to draw calls `preview()`.
+
+### Between a page and the playground
+
+| What                              | Meaning                                                                                         |
+| --------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `data-preview-ready` on `<html>`  | The first draw is done                                                                          |
+| `data-preview-error="<reason>"`   | On `<html>`: the page threw, lost a promise, or has no entry. Read it before the ready mark     |
+| `data-preview-content`            | On one element of a component or a foundation, whose height is the entry's height               |
+| `data-preview-thumbnail`          | Set on `<html>` by the workbench for a picture of the overview. The page may center its content |
+| `{ type: "preview:update", ... }` | A message with `theme` and `values`, from the same origin, that the helper draws again with     |
+
+A page whose script does not load, for a syntax error or a missing import, never says that it is
+ready.

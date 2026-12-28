@@ -90,7 +90,7 @@ export class Preview {
   send(change) {
     const frame = this.shown;
 
-    if (!frame?.contentDocument?.documentElement.hasAttribute("data-preview-live")) return false;
+    if (!frame?.contentDocument?.documentElement.hasAttribute("data-preview-ready")) return false;
     frame.contentWindow.postMessage({ type: "preview:update", ...change }, location.origin);
 
     return true;

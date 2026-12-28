@@ -376,14 +376,6 @@ main {
   min-height: 28px;
   font-size: 12px;
 }
-/* A highlighter that serves both themes gives each token its two colors. */
-.code pre span {
-  color: var(--shiki-light, inherit);
-}
-:root[data-theme="dark"] .code pre span {
-  color: var(--shiki-dark, inherit);
-}
-
 table {
   width: 100%;
   border-collapse: collapse;

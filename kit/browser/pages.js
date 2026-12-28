@@ -1,10 +1,8 @@
 // The overview, a component's or a foundation's page, and a view. Each draws from the manifest and
 // returns the previews it made.
 
+import { findState, resolveValues } from "./entries.js";
 import { Preview } from "./preview.js";
-
-// The path the workbench is served under: the folder above this file's.
-export const BASE = new URL("..", import.meta.url).pathname.replace(/\/$/, "");
 
 export function makeElement(tag, properties = {}, ...children) {
   const node = document.createElement(tag);
@@ -47,49 +45,23 @@ const CONDITION = /\{\?(\w+)(?:=([\w-]+))?:((?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*
 
 function fillCode(template, values) {
   return template
-    .replace(CONDITION, (_match, name, wanted, text) => (values[name] === (wanted ?? "true") ? text : ""))
-    .replace(/\{(\w+)\}/g, (match, name) => (name in values ? values[name] : match));
-}
-
-// The code stays readable as plain text where the project highlights none, or is slow to.
-const highlighted = new Map();
-
-async function highlight(code) {
-  if (!highlighted.has(code)) {
-    const response = await fetch(`${BASE}/highlight?${new URLSearchParams({ code })}`);
-
-    highlighted.set(code, response.ok ? await response.text() : null);
-  }
-
-  return highlighted.get(code);
+    .replace(CONDITION, (_match, name, wanted, text) => (String(values[name]) === (wanted ?? "true") ? text : ""))
+    .replace(/\{(\w+)\}/g, (match, name) => (Object.hasOwn(values, name) ? values[name] : match));
 }
 
 function makeCodeBlock() {
-  const body = makeElement("div");
+  const body = makeElement("code");
   const copy = makeElement("button", { type: "button", textContent: "Copy" });
-  let text = "";
 
   copy.onclick = async () => {
-    await navigator.clipboard.writeText(text);
+    await navigator.clipboard.writeText(body.textContent);
     copy.textContent = "Copied";
     setTimeout(() => (copy.textContent = "Copy"), 1500);
   };
 
   return {
-    element: makeElement("div", { className: "code" }, body, copy),
-    async show(code) {
-      text = code;
-
-      // The colored code on show stays until the new one arrives.
-      if (!body.querySelector("span")) {
-        body.replaceChildren(makeElement("pre", {}, makeElement("code", { textContent: code })));
-      }
-
-      const html = await highlight(code);
-
-      // Only the project's own server answers this address, with its highlighter's escaped markup.
-      if (html && text === code) body.innerHTML = html;
-    },
+    element: makeElement("div", { className: "code" }, makeElement("pre", {}, body), copy),
+    show: (code) => (body.textContent = code),
   };
 }
 
@@ -103,25 +75,6 @@ function makeHeading(entry) {
     makeElement("p", { textContent: entry.about }),
     makeElement("p", { className: "muted" }, makeElement("code", { textContent: entry.source })),
   ];
-}
-
-const findState = (entry, context) => entry.states.find((state) => state.id === context.state) ?? entry.states[0];
-
-/** What was chosen, else the initial value of each option. */
-function readChosen(entry, context) {
-  return Object.fromEntries(
-    Object.entries(entry.controls ?? {}).map(([name, control]) => [
-      name,
-      context.values[name] ?? String(control.initial),
-    ]),
-  );
-}
-
-/** What the prototype draws with: what the state sets wins over what was chosen. */
-function readValues(entry, context) {
-  const forced = Object.entries(findState(entry, context).values ?? {}).map(([name, value]) => [name, String(value)]);
-
-  return { ...readChosen(entry, context), ...Object.fromEntries(forced) };
 }
 
 /** One button for each state. */
@@ -139,7 +92,7 @@ function makeStates(entry, context, onChange) {
     return [state, button];
   });
   const show = () => {
-    const current = findState(entry, context);
+    const current = findState(entry, context.state);
 
     for (const [state, button] of buttons) button.setAttribute("aria-pressed", String(state === current));
     about.textContent = current.about ?? "";
@@ -186,14 +139,14 @@ function makeOptions(entry, context, onChange) {
     return { name, control, input, about, element: makeElement("div", { className: "option" }, label, input, about) };
   });
   const show = () => {
-    const state = findState(entry, context);
-    const values = readValues(entry, context);
+    const state = findState(entry, context.state);
+    const values = resolveValues(entry, state.id, context.values);
 
     for (const { name, control, input, about } of fields) {
       const isSet = state.values?.[name] !== undefined;
       const isAll = state.every?.includes(name) ?? false;
 
-      if (control.kind === "boolean") input.checked = values[name] === "true";
+      if (control.kind === "boolean") input.checked = values[name];
       else if (input.value !== values[name]) input.value = values[name];
       input.disabled = isSet || isAll;
       about.className = isSet || isAll ? "forced" : "";
@@ -289,14 +242,17 @@ function renderOverview(context) {
 function renderComponent(entry, context) {
   const preview = new Preview({ title: entry.title, width: context.width, minHeight: entry.height });
   const block = entry.code ? makeCodeBlock() : null;
-  const load = () => preview.load(context.address(entry, findState(entry, context).id));
+  const load = () => preview.load(context.address(entry, findState(entry, context.state).id));
   // A state may bring its own snippet, filled from the options like the entry's.
-  const showCode = () =>
-    block?.show(fillCode(findState(entry, context).code ?? entry.code, readValues(entry, context)));
+  const showCode = () => {
+    const state = findState(entry, context.state);
+
+    block?.show(fillCode(state.code ?? entry.code, resolveValues(entry, state.id, context.values)));
+  };
   const options = makeOptions(entry, context, () => {
     preview.refresh();
     options.show();
-    void showCode();
+    showCode();
     context.save();
   });
   // A state is a new start of the prototype, so it loads. A single state needs no buttons.
@@ -305,17 +261,17 @@ function renderComponent(entry, context) {
       ? null
       : makeStates(entry, context, () => {
           options.show();
-          void showCode();
+          showCode();
           context.save();
           void load();
         });
 
   preview.refresh = () => {
-    if (!preview.update(context.theme, readChosen(entry, context))) void load();
+    if (!preview.update(context.theme, context.values)) void load();
   };
 
   context.first.push(load());
-  void showCode();
+  showCode();
 
   const card = makeElement(
     "div",
@@ -359,7 +315,7 @@ function renderView(entry, context) {
   const preview = new Preview({ title: entry.title, width: context.width, height: "fill" });
   const alone = makeElement("a", { textContent: "Open alone", target: "_blank", rel: "noreferrer" });
   const load = () => {
-    alone.href = context.address(entry, findState(entry, context).id);
+    alone.href = context.address(entry, findState(entry, context.state).id);
 
     return preview.load(alone.href);
   };
@@ -369,8 +325,8 @@ function renderView(entry, context) {
   });
 
   preview.refresh = () => {
-    alone.href = context.address(entry, findState(entry, context).id);
-    if (!preview.update(context.theme, {})) void load();
+    alone.href = context.address(entry, findState(entry, context.state).id);
+    if (!preview.update(context.theme, context.values)) void load();
   };
 
   states.append(alone);

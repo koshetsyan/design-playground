@@ -1,7 +1,6 @@
 {
   "title": "Example design system",
   "widths": [320, 390, 768, 1024, 1440],
-  "themes": ["light", "dark"],
   "entries": [
     {
       "id": "components/button",
@@ -10,7 +9,7 @@
       "group": "Actions",
       "about": "Starts an action.",
       "source": "examples/basic/button.html",
-      "frame": "/button.html",
+      "frame": "button.html",
       "states": [
         { "id": "default", "title": "One button" },
         { "id": "disabled", "title": "Disabled", "values": { "disabled": true } },
@@ -34,7 +33,7 @@
       "title": "Sign in",
       "about": "A whole page over made-up data.",
       "source": "examples/basic/sign-in.html",
-      "frame": "/sign-in.html",
+      "frame": "sign-in.html",
       "states": [
         { "id": "empty", "title": "Empty" },
         { "id": "wrong", "title": "Wrong password" }

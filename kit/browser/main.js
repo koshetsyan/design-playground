@@ -1,6 +1,7 @@
 // The shell: the header's size and theme, the menu and the address. The pages are in pages.js.
 
-import { BASE, makeElement, makeFold, renderPage } from "./pages.js";
+import { makeFrameAddress, readChoices, readEntries } from "./entries.js";
+import { makeElement, makeFold, renderPage } from "./pages.js";
 
 const FILL = "fill";
 const CUSTOM = "custom";
@@ -9,8 +10,9 @@ const BOOT_LIMIT_MS = 15_000;
 const byId = (id) => document.getElementById(id);
 const nameSize = (width) => (width < 500 ? "Phone" : width < 900 ? "Tablet" : width < 1200 ? "Laptop" : "Desktop");
 
-const manifest = await fetch(`${BASE}/manifest.json`)
+const manifest = await fetch("manifest.json")
   .then((response) => (response.ok ? response.json() : Promise.reject(new Error(String(response.status)))))
+  .then(readEntries)
   .catch((error) => {
     byId("boot-text").textContent = `The manifest did not load (${error.message}).`;
     throw error;
@@ -26,9 +28,7 @@ function readAddress() {
   view.id = query.get("id") ?? "";
   view.state = query.get("state") ?? "";
   view.width = query.get("width") ?? localStorage.getItem("preview-width") ?? FILL;
-  view.values = Object.fromEntries(
-    [...query].filter(([name]) => name.startsWith("c.")).map(([name, value]) => [name.slice(2), value]),
-  );
+  view.values = readChoices(query);
 }
 
 function makeQuery(id) {
@@ -44,7 +44,7 @@ function makeQuery(id) {
   if (view.width !== FILL) query.set("width", view.width);
   query.set("theme", view.theme);
 
-  return `${BASE || "/"}?${query}`;
+  return `./?${query}`;
 }
 
 function save() {
@@ -143,11 +143,7 @@ function makeContext() {
       return view.theme;
     },
     address(entry, state, values = view.values) {
-      const query = new URLSearchParams({ state, theme: view.theme });
-
-      for (const [name, value] of Object.entries(values)) query.set(`c.${name}`, value);
-
-      return `${BASE}${entry.frame}?${query}`;
+      return makeFrameAddress(entry, { state, theme: view.theme, values });
     },
     save,
     makeLink,
@@ -217,7 +213,7 @@ function draw() {
   previews = drawn.previews;
   byId("page").replaceChildren(drawn.page);
   byId("page").scrollTop = 0;
-  document.title = `${entry?.title ?? "All components"} · ${manifest.title ?? "Design system"}`;
+  document.title = `${entry?.title ?? "All components"} · ${manifest.title}`;
   drawMenu();
   showSize();
   setMenu(false);
@@ -251,7 +247,7 @@ function toggleMenu() {
 
 narrow.addEventListener("change", showMenuButton);
 
-byId("title").textContent = manifest.title ?? "Design system";
+byId("title").textContent = manifest.title;
 setUpSize();
 byId("theme").checked = view.theme === "dark";
 
