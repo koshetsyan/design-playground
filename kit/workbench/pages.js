@@ -3,6 +3,9 @@
 
 import { Preview } from "./preview.js";
 
+// The path the workbench is served under: the folder above this file's.
+export const BASE = new URL("..", import.meta.url).pathname.replace(/\/$/, "");
+
 export function makeElement(tag, properties = {}, ...children) {
   const node = document.createElement(tag);
 
@@ -15,6 +18,24 @@ export function makeElement(tag, properties = {}, ...children) {
   node.append(...children.filter(Boolean));
 
   return node;
+}
+
+// What was last folded or unfolded, so that it stays that way on every page.
+const folds = new Map(JSON.parse(localStorage.getItem("preview-folds") ?? "[]"));
+
+/** A part under a heading that folds it away. `isForced` opens it, whatever was chosen before. */
+export function makeFold({ key, title, className, isForced = false, isOpenByDefault = true }, ...children) {
+  const summary = makeElement("summary", { textContent: title });
+  const fold = makeElement("details", { className }, summary, ...children);
+
+  fold.open = isForced || (folds.get(key) ?? isOpenByDefault);
+  // A click runs before the element toggles, and only a click is a choice.
+  summary.addEventListener("click", () => {
+    folds.set(key, !fold.open);
+    localStorage.setItem("preview-folds", JSON.stringify([...folds]));
+  });
+
+  return fold;
 }
 
 /**
@@ -35,7 +56,7 @@ const highlighted = new Map();
 
 async function highlight(code) {
   if (!highlighted.has(code)) {
-    const response = await fetch(`/highlight?${new URLSearchParams({ code })}`);
+    const response = await fetch(`${BASE}/highlight?${new URLSearchParams({ code })}`);
 
     highlighted.set(code, response.ok ? await response.text() : null);
   }
@@ -252,8 +273,7 @@ function renderOverview(context) {
         }),
     ),
   ]);
-  const noun = components.length === 1 ? "component" : "components";
-  const intro = `${components.length} ${noun}. Open one to try it, pick a state, change its options and copy its code.`;
+  const intro = `${components.length} components. Open one to try it, pick a state, change its options and copy its code.`;
   const page = makeElement(
     "div",
     { className: "doc" },
@@ -300,7 +320,13 @@ function renderComponent(entry, context) {
   const card = makeElement(
     "div",
     { className: "card playground" },
-    ...[states, options.element, preview.element, block?.element].filter(Boolean),
+    ...[
+      states,
+      options.element &&
+        makeFold({ key: "panel:options", title: "Options", className: "panel options-panel" }, options.element),
+      preview.element,
+      block && makeFold({ key: "panel:code", title: "Code", className: "panel code-panel" }, block.element),
+    ].filter(Boolean),
   );
   const parts = [...makeHeading(entry), card];
 
@@ -328,7 +354,7 @@ function renderComponent(entry, context) {
   return { page: makeElement("div", { className: "doc" }, ...parts), previews: [preview] };
 }
 
-/** A page or a combination: its states, and the whole height for it. */
+/** A page or a prototype: its states, and the whole height for it. */
 function renderView(entry, context) {
   const preview = new Preview({ title: entry.title, width: context.width, height: "fill" });
   const alone = makeElement("a", { textContent: "Open alone", target: "_blank", rel: "noreferrer" });
@@ -362,7 +388,7 @@ function renderView(entry, context) {
 
 export function renderPage(entry, context) {
   if (!entry) return renderOverview(context);
-  if (entry.kind === "view") return renderView(entry, context);
+  if (entry.kind === "page" || entry.kind === "prototype") return renderView(entry, context);
 
   return renderComponent(entry, context);
 }

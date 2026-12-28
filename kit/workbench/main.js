@@ -1,6 +1,6 @@
 // The shell: the header's size and theme, the menu and the address. The pages are in pages.js.
 
-import { makeElement, renderPage } from "./pages.js";
+import { BASE, makeElement, makeFold, renderPage } from "./pages.js";
 
 const FILL = "fill";
 const CUSTOM = "custom";
@@ -9,7 +9,7 @@ const BOOT_LIMIT_MS = 15_000;
 const byId = (id) => document.getElementById(id);
 const nameSize = (width) => (width < 500 ? "Phone" : width < 900 ? "Tablet" : width < 1200 ? "Laptop" : "Desktop");
 
-const manifest = await fetch("/manifest.json")
+const manifest = await fetch(`${BASE}/manifest.json`)
   .then((response) => (response.ok ? response.json() : Promise.reject(new Error(String(response.status)))))
   .catch((error) => {
     byId("boot-text").textContent = `The manifest did not load (${error.message}).`;
@@ -44,7 +44,7 @@ function makeQuery(id) {
   if (view.width !== FILL) query.set("width", view.width);
   query.set("theme", view.theme);
 
-  return `/?${query}`;
+  return `${BASE || "/"}?${query}`;
 }
 
 function save() {
@@ -147,7 +147,7 @@ function makeContext() {
 
       for (const [name, value] of Object.entries(values)) query.set(`c.${name}`, value);
 
-      return `${entry.frame}?${query}`;
+      return `${BASE}${entry.frame}?${query}`;
     },
     save,
     makeLink,
@@ -158,19 +158,52 @@ function makeContext() {
   };
 }
 
+// The menu's sections, in order. An entry's kind puts it in one, and its group in a folder there.
+const SECTIONS = [
+  { kind: "foundation", title: "Foundations" },
+  { kind: "component", title: "Components", overview: "Overview" },
+  { kind: "page", title: "Pages" },
+  { kind: "prototype", title: "Prototypes" },
+];
+
+/** Sections start open and their folders closed, but for the one that holds the entry on show. */
 function drawMenu() {
   const search = byId("search").value.trim().toLowerCase();
-  const entries = manifest.entries.filter((entry) => entry.title.toLowerCase().includes(search));
-  const groups = [...new Set(entries.map((entry) => entry.group))];
+  const found = manifest.entries.filter((entry) => entry.title.toLowerCase().includes(search));
   const makeItem = (id, title) => makeLink(id, { textContent: title, "aria-current": id === view.id ? "page" : null });
+  const holdsShown = (entries) => entries.some((entry) => entry.id === view.id);
 
-  byId("menu").replaceChildren(
-    ...(search ? [] : [makeItem("", "All components")]),
-    ...groups.flatMap((group) => [
-      makeElement("h4", { textContent: group }),
-      ...entries.filter((entry) => entry.group === group).map((entry) => makeItem(entry.id, entry.title)),
-    ]),
-  );
+  const sections = SECTIONS.map(({ kind, title, overview }) => {
+    const entries = found.filter((entry) => entry.kind === kind);
+
+    if (entries.length === 0) return null;
+
+    const groups = [...new Set(entries.map((entry) => entry.group ?? ""))];
+    const items = groups.flatMap((group) => {
+      const members = entries.filter((entry) => (entry.group ?? "") === group);
+      const links = members.map((entry) => makeItem(entry.id, entry.title));
+
+      if (!group) return links;
+
+      const fold = {
+        key: `nav:${kind}/${group}`,
+        title: group,
+        className: "folder",
+        isForced: Boolean(search) || holdsShown(members),
+        isOpenByDefault: false,
+      };
+
+      return [makeFold(fold, ...links)];
+    });
+
+    if (overview && !search) items.unshift(makeItem("", overview));
+
+    const isForced = Boolean(search) || holdsShown(entries);
+
+    return makeFold({ key: `nav:${kind}`, title, className: "section", isForced }, ...items);
+  });
+
+  byId("menu").replaceChildren(...sections.filter(Boolean));
 }
 
 function draw() {

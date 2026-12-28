@@ -78,8 +78,8 @@ for (const entry of manifest.entries.filter((candidate) => ids.length === 0 || i
                 `${element.getAttribute("aria-label") ?? element.textContent.trim().slice(0, 40)} ${Math.round(box.width)}x${Math.round(box.height)}`,
             ),
         }));
-        const rules =
-          entry.kind !== "view" || entry.fragment ? ["landmark-one-main", "page-has-heading-one", "region"] : [];
+        const isWholePage = (entry.kind === "page" || entry.kind === "prototype") && !entry.fragment;
+        const rules = isWholePage ? [] : ["landmark-one-main", "page-has-heading-one", "region"];
         const axe = await new AxeBuilder({ page }).disableRules(rules).exclude("nextjs-portal").analyze();
 
         report.push({

@@ -29,10 +29,9 @@
       "code": "<button class=\"button {variant}\"{?disabled: disabled}>{label}</button>"
     },
     {
-      "id": "views/sign-in",
-      "kind": "view",
+      "id": "pages/sign-in",
+      "kind": "page",
       "title": "Sign in",
-      "group": "Pages",
       "about": "A whole page over made-up data.",
       "source": "examples/basic/sign-in.html",
       "frame": "/sign-in.html",

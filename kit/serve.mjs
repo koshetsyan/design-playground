@@ -11,12 +11,14 @@ const TYPES = {
   "favicon.svg": "image/svg+xml",
 };
 
-export async function readWorkbenchFile(kitDirectory, name) {
+// `base` is the path the workbench is served under, with no trailing slash.
+export async function readWorkbenchFile(kitDirectory, name, base = "") {
   if (!Object.hasOwn(TYPES, name)) return new Response(null, { status: 404 });
 
   const body = await readFile(path.join(kitDirectory, "workbench", name));
+  const content = name === "index.html" ? body.toString().replaceAll('="/kit/', `="${base}/kit/`) : body;
 
-  return new Response(body, { headers: { "Content-Type": TYPES[name], "Cache-Control": "no-cache" } });
+  return new Response(content, { headers: { "Content-Type": TYPES[name], "Cache-Control": "no-cache" } });
 }
 
 /**

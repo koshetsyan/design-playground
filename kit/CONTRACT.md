@@ -36,7 +36,8 @@ The files of `workbench/`, with `index.html` at `/`. `serve.mjs` reads them for 
 
 | Field       | Meaning                                                                                                                                                               |
 | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `kind`      | `foundation`, `component`, or `view` (a page or a combination)                                                                                                        |
+| `kind`      | The menu's section: `foundation`, `component`, `page` or `prototype`                                                                                                  |
+| `group`     | Optional. A folder inside the section                                                                                                                                 |
 | `states`    | At least one, the first is the default. Each may have `about`, `code`, `values` (options it sets, over what was chosen) and `every` (options it draws every value of) |
 | `controls`  | The options to tweak: `select` (with `options`), `boolean` or `text`, each with `initial` and `about`                                                                 |
 | `code`      | A snippet: `{name}` is an option's value, `{?name:text}` is kept while a boolean is on, `{?name=value:text}` while the option has that value                          |
@@ -44,7 +45,7 @@ The files of `workbench/`, with `index.html` at `/`. `serve.mjs` reads them for 
 | `usage`     | Lines of guidance                                                                                                                                                     |
 | `height`    | The least height of the stage, for what floats above the page                                                                                                         |
 | `thumbnail` | Option values the overview's thumbnail is drawn with                                                                                                                  |
-| `fragment`  | A view that is part of a page: whole-page accessibility rules are skipped for it                                                                                      |
+| `fragment`  | A page that shows only part of one: whole-page accessibility rules are skipped for it                                                                                 |
 
 ### `GET <frame>?state=<id>&theme=<name>&c.<option>=<value>`
 
