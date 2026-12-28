@@ -59,4 +59,12 @@ export async function holdBack(page, pattern) {
   return release;
 }
 
+/** The button of a dropdown, by the name of what it chooses. */
+export const dropdown = (page, name) => page.getByRole("button", { name: new RegExp(`^${name}:`) });
+
+export async function pick(page, name, value) {
+  await dropdown(page, name).click();
+  await page.getByRole("option", { name: value, exact: true }).click();
+}
+
 export { expect } from "@playwright/test";

@@ -1,7 +1,9 @@
 // The shell: the header's size and theme, the menu and the address. The pages are in pages.js.
 
+import { makeDropdown } from "./dropdown.js";
+import { makeElement, makeFold, prose } from "./elements.js";
 import { isChoice, makeFrameAddress, readChoices, readEntries } from "./entries.js";
-import { makeElement, makeFold, prose, renderPage } from "./pages.js";
+import { renderPage } from "./pages.js";
 
 const FILL = "fill";
 const CUSTOM = "custom";
@@ -34,6 +36,7 @@ const manifest = await readList().catch((error) => {
 });
 
 const view = { id: "", state: "", width: FILL, values: {}, theme: document.documentElement.dataset.theme };
+let sizes = null;
 let previews = [];
 let watcher = null;
 
@@ -183,7 +186,7 @@ function showSize() {
   const input = byId("custom-width");
   const isListed = view.width === FILL || manifest.widths.includes(Number(view.width));
 
-  byId("width").value = isListed ? view.width : CUSTOM;
+  sizes.select(isListed ? view.width : CUSTOM);
   input.hidden = isListed;
   if (!isListed && document.activeElement !== input) input.value = view.width;
 }
@@ -197,25 +200,23 @@ function setWidth(width) {
 
 /** The size picker: the listed widths, or one typed in. It holds for every page. */
 function setUpSize() {
-  const select = byId("width");
   const input = byId("custom-width");
-  const sizes = manifest.widths.map((width) =>
-    makeElement("option", { value: String(width), textContent: `${nameSize(width)} · ${width}` }),
-  );
+  const listed = manifest.widths.map((width) => ({ value: String(width), label: `${nameSize(width)} · ${width}` }));
 
-  select.append(
-    makeElement("option", { value: FILL, textContent: "Fill the space" }),
-    ...sizes,
-    makeElement("option", { value: CUSTOM, textContent: "Custom…" }),
-  );
-
-  select.onchange = () => {
-    input.hidden = select.value !== CUSTOM;
-    if (select.value !== CUSTOM) return setWidth(select.value);
-    input.value = view.width === FILL ? "390" : view.width;
-    input.focus();
-    setWidth(input.value);
-  };
+  sizes = makeDropdown({
+    label: "Size",
+    items: [{ value: FILL, label: "Fill the space" }, ...listed, { value: CUSTOM, label: "Custom…" }],
+    selected: FILL,
+    onPick: (size) => {
+      sizes.select(size);
+      input.hidden = size !== CUSTOM;
+      if (size !== CUSTOM) return setWidth(size);
+      input.value = view.width === FILL ? "390" : view.width;
+      input.focus();
+      setWidth(input.value);
+    },
+  });
+  input.before(sizes.element);
 
   input.oninput = () => {
     if (isWidth(input.value)) setWidth(input.value);

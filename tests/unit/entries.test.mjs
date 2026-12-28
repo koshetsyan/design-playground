@@ -53,6 +53,16 @@ test("a list without a title and widths takes the defaults", () => {
   assert.deepEqual(widths, [320, 390, 768, 1024, 1440]);
 });
 
+test("an option may be an object, whose value is what is named", () => {
+  const options = ["small", { value: "large", color: "#b4232c", icon: "icons/large.svg" }];
+  const size = { ...BUTTON.controls.size, options, initial: "large" };
+  const entry = { ...BUTTON, ...withControl("size", size), thumbnail: { size: "large" } };
+
+  assert.deepEqual(readEntries({ entries: [entry] }).problems, []);
+  assert.equal(resolveValues(entry, "default", { size: "small" }).size, "small");
+  assert.equal(resolveValues(entry, "default", {}).size, "large");
+});
+
 // Each row: what is wrong, the change to a right entry, and the field that the problem names.
 const WRONG_FIELDS = [
   ["a field that is not one of an entry", { fragment: true }, "fragment"],
@@ -111,6 +121,31 @@ const WRONG_FIELDS = [
     "controls.size.initial",
   ],
   ["no initial value", withControl("disabled", { kind: "boolean", about: "A" }), "controls.disabled.initial"],
+  [
+    "an option that is neither a string nor an object",
+    withControl("size", { ...BUTTON.controls.size, options: ["small", 2] }),
+    "controls.size.options[1]",
+  ],
+  [
+    "an option object without a value",
+    withControl("size", { ...BUTTON.controls.size, options: ["small", { color: "red" }] }),
+    "controls.size.options[1].value",
+  ],
+  [
+    "a field that is not one of an option",
+    withControl("size", { ...BUTTON.controls.size, options: [{ value: "small", label: "S" }] }),
+    "controls.size.options[0].label",
+  ],
+  [
+    "a color that is not a string",
+    withControl("size", { ...BUTTON.controls.size, options: [{ value: "small", color: 1 }] }),
+    "controls.size.options[0].color",
+  ],
+  [
+    "an icon outside the folder",
+    withControl("size", { ...BUTTON.controls.size, options: [{ value: "small", icon: "../a.svg" }] }),
+    "controls.size.options[0].icon",
+  ],
   ["props that are not a list", { props: {} }, "props"],
   ["a prop without a type", { props: [{ name: "a", about: "A" }] }, "props[0].type"],
   [

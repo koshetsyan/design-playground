@@ -3,13 +3,14 @@ import path from "node:path";
 
 import { makeFrameAddress, readEntries } from "../../kit/browser/entries.js";
 import { EXAMPLE } from "../support/folder.mjs";
-import { expect, shownFrame, test } from "../support/playground.js";
+import { expect, pick, shownFrame, test } from "../support/playground.js";
 
 const manifest = JSON.parse(await readFile(path.join(EXAMPLE, "manifest.json"), "utf8"));
 const { entries, problems } = readEntries(manifest);
 
 const markWindow = (frame) => frame.locator("html").evaluate(() => (window.isSameLoad = true));
 const hasMark = (frame) => frame.locator("html").evaluate(() => window.isSameLoad === true);
+const dark = (page) => page.getByRole("switch", { name: "Dark" });
 
 test("the example keeps the contract", () => {
   expect(problems).toEqual([]);
@@ -46,7 +47,9 @@ test("the workbench shows the overview and opens an entry", async ({ page }) => 
 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Button");
   await expect(shownFrame(page).getByRole("button", { name: "Save changes" })).toBeVisible();
-  await expect(page.locator("main .code code")).toHaveText('<button class="button primary">Save changes</button>');
+  await expect(page.locator("main .code code")).toHaveText(
+    '<button class="button primary" data-color="blue">Save changes</button>',
+  );
 });
 
 test("an option and the theme reach the live frame with no load", async ({ page }) => {
@@ -57,16 +60,18 @@ test("an option and the theme reach the live frame with no load", async ({ page 
   await expect(frame.getByRole("button", { name: "Save changes" })).toBeVisible();
   await markWindow(frame);
 
-  await page.getByLabel("variant").selectOption("danger");
+  await page.getByRole("radio", { name: "danger" }).check();
+  await pick(page, "icon", "plus-after");
   await page.getByLabel("label").fill("Delete");
-  await page.getByLabel("disabled").check();
+  await page.getByRole("switch", { name: "disabled" }).check();
 
   const button = frame.getByRole("button", { name: "Delete" });
 
   await expect(button).toHaveClass("button danger");
   await expect(button).toBeDisabled();
+  await expect(button.locator("img:last-child")).toHaveAttribute("src", "plus.svg");
 
-  await page.getByRole("switch").check();
+  await dark(page).check();
 
   await expect(frame.locator("html")).toHaveAttribute("data-theme", "dark");
   await expect(button).toHaveClass("button danger");
@@ -80,8 +85,8 @@ test("a state loads anew, and what it sets wins over what was chosen", async ({ 
   await page.getByRole("button", { name: "Disabled" }).click();
 
   await expect(shownFrame(page).getByRole("button")).toBeDisabled();
-  await expect(page.getByLabel("disabled")).toBeChecked();
-  await expect(page.getByLabel("disabled")).toBeDisabled();
+  await expect(page.getByRole("switch", { name: "disabled" })).toBeChecked();
+  await expect(page.getByRole("switch", { name: "disabled" })).toBeDisabled();
 });
 
 test("a change of theme keeps what a person typed in a page", async ({ page }) => {
@@ -91,7 +96,7 @@ test("a change of theme keeps what a person typed in a page", async ({ page }) =
 
   await frame.getByLabel("Email").fill("kim@example.com");
   await markWindow(frame);
-  await page.getByRole("switch").check();
+  await dark(page).check();
 
   await expect(frame.locator("html")).toHaveAttribute("data-theme", "dark");
   await expect(frame.getByLabel("Email")).toHaveValue("kim@example.com");

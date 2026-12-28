@@ -24,6 +24,8 @@ const TYPES = {
 
 // What a browser gets from the tool itself, served under /kit/.
 const TOOL_FILES = fileURLToPath(new URL("browser", import.meta.url));
+// The code colorer, which the browser takes from its package as it is, under /kit/highlight/.
+const COLORER_FILES = path.dirname(fileURLToPath(import.meta.resolve("sugar-high")));
 const MISSING = ["ENOENT", "ENOTDIR", "EISDIR", "ELOOP", "ENAMETOOLONG"];
 
 function makeResponse(status, type, body, headers = {}) {
@@ -65,6 +67,14 @@ async function findFile(directory, parts) {
   return path.isAbsolute(inside) || isHidden(inside.split(path.sep)) ? null : file;
 }
 
+// The folder that a path is looked for in, and the rest of the path there.
+function locate(folder, parts) {
+  if (parts[0] !== "kit") return [folder, parts];
+  if (parts[1] === "highlight") return [COLORER_FILES, parts.slice(2)];
+
+  return [TOOL_FILES, parts.slice(1)];
+}
+
 async function answer(folder, target) {
   // The path is read as it was sent: an address parser would resolve its ".." before the check.
   const asked = decode(target.split("?")[0]);
@@ -77,10 +87,8 @@ async function answer(folder, target) {
   // An empty last part is a folder.
   if (isHidden(parts) || parts.at(-1) === "") return notFound();
 
-  const isToolFile = parts[0] === "kit";
-
   try {
-    const file = await findFile(isToolFile ? TOOL_FILES : folder, isToolFile ? parts.slice(1) : parts);
+    const file = await findFile(...locate(folder, parts));
 
     if (!file) return notFound();
 

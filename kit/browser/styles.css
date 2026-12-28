@@ -11,7 +11,17 @@
   --accent: #5a2b86;
   --accent-wash: #f3ecfa;
   --radius: 10px;
-  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235b5f6e' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --shadow: 0 8px 28px rgb(20 20 35 / 0.18), 0 2px 6px rgb(20 20 35 / 0.1);
+  /* The colors of code, from the "vercel" palette of the colorer. */
+  --sh-class: #107d32;
+  --sh-identifier: #171717;
+  --sh-sign: #171717;
+  --sh-property: #d60020;
+  --sh-entity: #107d32;
+  --sh-jsxliterals: #171717;
+  --sh-string: #107d32;
+  --sh-keyword: #c41562;
+  --sh-comment: #4d4d4d;
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
@@ -24,7 +34,16 @@
   --muted: #a2a6b6;
   --accent: #c9a6ee;
   --accent-wash: #2a2236;
-  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a2a6b6' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --shadow: 0 8px 28px rgb(0 0 0 / 0.55), 0 0 0 1px rgb(255 255 255 / 0.06);
+  --sh-class: #00ca52;
+  --sh-identifier: #ededed;
+  --sh-sign: #ededed;
+  --sh-property: #ff5e63;
+  --sh-entity: #00ca52;
+  --sh-jsxliterals: #ededed;
+  --sh-string: #00ca52;
+  --sh-keyword: #ff518d;
+  --sh-comment: #a0a0a0;
 }
 
 * {
@@ -76,7 +95,6 @@ pre {
 }
 
 button,
-select,
 input[type="text"],
 input[type="number"],
 input[type="search"] {
@@ -88,14 +106,12 @@ input[type="search"] {
   color: inherit;
   font: inherit;
 }
-select,
 input[type="text"],
 input[type="number"],
 input[type="search"] {
   border-color: var(--field-line);
 }
 button,
-select,
 .button {
   cursor: pointer;
 }
@@ -109,16 +125,6 @@ select,
   border-radius: 8px;
   background: var(--bg);
   text-decoration: none;
-}
-/* The browser's own arrow touches the border, so the arrow is drawn here with room around it. */
-select {
-  appearance: none;
-  padding-right: 34px;
-  background-image: var(--chevron);
-  background-repeat: no-repeat;
-  background-position: right 11px center;
-  background-size: 14px;
-  text-overflow: ellipsis;
 }
 button:hover,
 .button:hover {
@@ -163,9 +169,10 @@ header {
   min-height: 34px;
   cursor: pointer;
 }
-/* Unseen, over the whole label, so that all of it is the target. */
+/* Unseen, over the whole label, so that all of it is the target. The moved knob would lie on it. */
 .switch input {
   position: absolute;
+  z-index: 1;
   inset: 0;
   width: 100%;
   height: 100%;
@@ -203,6 +210,128 @@ header {
 .switch input:focus-visible + .track {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* A field with a drawn arrow, with room around it, and its list in the top layer. */
+.holder {
+  min-width: 0;
+}
+.dropdown {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 0 12px 0 10px;
+  border-color: var(--field-line);
+  color: var(--ink);
+  text-align: left;
+}
+.dropdown:hover,
+.dropdown[aria-expanded="true"] {
+  border-color: var(--accent);
+}
+.dropdown span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dropdown::after {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: 0 2px 4px;
+  border: solid var(--muted);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.popup {
+  position: fixed;
+  inset: auto;
+  max-width: min(320px, 100vw - 16px);
+  max-height: min(448px, 100dvh - 16px);
+  overflow: auto;
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+/* A press in a frame is not told to this document. So while a list is open, a sheet lies on each. */
+body:has(.popup:popover-open) .stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.popup [role="option"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+/* The tick of the chosen value. Every row keeps its room. */
+.popup [role="option"]::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 11px;
+  margin: 0 5px 3px;
+  border: solid var(--accent);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  visibility: hidden;
+}
+.popup [role="option"][aria-selected="true"] {
+  font-weight: 600;
+}
+.popup [role="option"][aria-selected="true"]::before {
+  visibility: visible;
+}
+.popup [role="option"]:hover,
+.popup [role="option"]:focus {
+  background: var(--accent-wash);
+}
+.popup [role="option"]:focus-visible {
+  outline-offset: -2px;
+}
+.mark {
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  width: 16px;
+}
+.mark img {
+  width: 16px;
+  height: 16px;
+}
+.dot {
+  width: 12px;
+  height: 12px;
+  border: 1px solid rgb(128 128 128 / 0.6);
+  border-radius: 50%;
+}
+
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+/* A chosen one is bold. Each keeps the width of its bold words, so that a choice moves nothing. */
+[data-text]::after {
+  content: attr(data-text);
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: 600;
 }
 
 nav {
@@ -352,7 +481,12 @@ nav,
   display: flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
   color: var(--muted);
+}
+/* One width, so that the header stays as it is for every size. */
+#size .holder {
+  width: 172px;
 }
 #custom-width {
   width: 84px;
@@ -383,6 +517,10 @@ nav,
   color: var(--muted);
 }
 .states button {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   max-width: 100%;
   min-height: 30px;
   border-radius: 15px;
@@ -394,11 +532,19 @@ nav,
   color: var(--accent);
   font-weight: 600;
 }
-.states p {
+.state-lines {
+  display: grid;
   width: 100%;
+}
+.state-lines p {
+  grid-area: 1 / 1;
   margin: 4px 0 0;
   font-size: 12px;
   color: var(--muted);
+  visibility: hidden;
+}
+.state-lines p.shown {
+  visibility: visible;
 }
 
 .panel {
@@ -422,42 +568,146 @@ nav,
   border-top: 1px solid var(--line);
 }
 
+/* Fields: as many columns as fit, each option with its name, control and explanation. */
 .options {
+  container-type: inline-size;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-  gap: 14px 18px;
-  padding: 4px 14px 14px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 196px), 1fr));
+  gap: 16px 20px;
+  padding: 4px 14px 16px;
+}
+@container (min-width: 440px) {
+  .option.wide {
+    grid-column: span 2;
+  }
 }
 .option {
   display: flex;
   flex-direction: column;
   gap: 4px;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
-.option label code {
+.option-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 20px;
+}
+.option-head code {
+  min-width: 0;
   font-weight: 700;
 }
-.option select,
-.option input[type="text"] {
-  width: 100%;
-}
-.option input[type="checkbox"] {
-  width: 18px;
-  height: 18px;
-  margin: 8px 0;
-  align-self: flex-start;
-}
-.option small {
+/* It keeps its room while it is unseen, so nothing moves when a state holds the option. */
+.held-tag {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
   font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--accent);
+  visibility: hidden;
+}
+.held-tag::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 11h12v10H6zM8 11V8a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E");
+}
+.held .held-tag {
+  visibility: visible;
+}
+.option .about {
+  margin: 0;
+  font-size: 13px;
   line-height: 1.4;
   color: var(--muted);
 }
-.option small.forced {
-  color: var(--accent);
+.option input[type="text"] {
+  width: 100%;
+  min-width: 0;
 }
-.option :disabled {
+.option .switch {
+  align-self: flex-start;
+}
+
+/* Radio buttons drawn as one joined control, which wraps where its values do not fit. */
+.joined {
+  display: flex;
+  flex-wrap: wrap;
+  padding-left: 1px;
+}
+.joined label {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+/* Unseen, over the whole button. */
+.joined input {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.joined span {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 34px;
+  margin-left: -1px;
+  padding: 0 8px;
+  border: 1px solid var(--field-line);
+  background: var(--bg);
+  text-align: center;
+}
+.joined label:first-child span {
+  border-radius: 8px 0 0 8px;
+}
+.joined label:last-child span {
+  border-radius: 0 8px 8px 0;
+}
+.joined label:hover span {
+  border-color: var(--accent);
+}
+.joined input:checked + span {
+  position: relative;
+  border-color: var(--accent);
+  background: var(--accent-wash);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+.joined input:focus-visible + span {
+  position: relative;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* A held control stays in place and readable. */
+.held :is(.joined input, .dropdown, .switch, .switch input, input[type="text"]) {
   cursor: not-allowed;
-  opacity: 0.6;
+}
+.held :is(.joined span, .dropdown, .track, input[type="text"]) {
+  border-style: dashed;
+}
+.held .dropdown:hover,
+.held .joined label:hover span {
+  border-color: var(--field-line);
+}
+.held .joined input:checked + span {
+  border-color: var(--accent);
 }
 
 /* Side by side, so that the button never lies over a long line. */
@@ -477,6 +727,8 @@ nav,
 }
 .code button {
   flex: none;
+  /* Room for each of its words, so that the code keeps its width. */
+  min-width: 76px;
   min-height: 28px;
   font-size: 12px;
 }
@@ -711,8 +963,17 @@ th {
     gap: 8px;
     padding: 0 10px;
   }
+  .doc {
+    padding: 20px 12px 64px;
+  }
+  .states,
+  .panel > summary,
+  .options {
+    padding-right: 12px;
+    padding-left: 12px;
+  }
   #title,
-  #size label,
+  #size > span,
   .switch > span:first-child {
     position: absolute;
     width: 1px;
@@ -720,21 +981,34 @@ th {
     overflow: hidden;
     clip-path: inset(50%);
   }
-  /* Less room around the arrow, so that the name of a size fits at the larger text of touch. */
-  #size select {
-    max-width: 144px;
-    padding: 0 26px 0 8px;
-    background-position: right 8px center;
+  #size .holder {
+    width: 148px;
   }
-  .options {
-    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  #size .dropdown {
+    gap: 4px;
+    padding: 0 8px;
+  }
+  #custom-width {
+    width: 72px;
+  }
+}
+
+/* No room for a word beside the field, which says the width, so the button keeps its arrow. */
+@media (max-width: 420px) {
+  #size:has(#custom-width:not([hidden])) .holder {
+    width: auto;
+  }
+  #size:has(#custom-width:not([hidden])) .dropdown {
+    justify-content: center;
+  }
+  #size:has(#custom-width:not([hidden])) .dropdown span {
+    display: none;
   }
 }
 
 /* A finger needs a larger target, and a phone zooms in on a field with small text. */
 @media (pointer: coarse) {
   button,
-  select,
   .button,
   summary,
   nav a,
@@ -745,13 +1019,16 @@ th {
   .switch,
   input[type="text"],
   input[type="number"],
-  input[type="search"] {
+  input[type="search"],
+  .joined span,
+  .popup [role="option"] {
     min-height: 44px;
   }
   #menu-button,
   .notice button,
   #home,
-  .switch {
+  .switch,
+  .dropdown {
     min-width: 44px;
   }
   nav a,
@@ -759,7 +1036,6 @@ th {
     display: flex;
     align-items: center;
   }
-  select,
   input[type="text"],
   input[type="number"],
   input[type="search"] {

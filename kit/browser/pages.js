@@ -1,40 +1,11 @@
 // The overview, a component's or a foundation's page, and a view. Each draws from the manifest and
 // returns the previews it made.
 
+import { announce, makeElement, makeFold, prose } from "./elements.js";
 import { findState, resolveValues } from "./entries.js";
+import { highlight } from "./highlight/index.js";
+import { makeOptions } from "./options.js";
 import { Preview } from "./preview.js";
-
-export function makeElement(tag, properties = {}, ...children) {
-  const node = document.createElement(tag);
-
-  for (const [name, value] of Object.entries(properties)) {
-    if (value === undefined || value === null) continue;
-    if (name in node && name !== "list") node[name] = value;
-    else node.setAttribute(name, value);
-  }
-
-  node.append(...children.filter(Boolean));
-
-  return node;
-}
-
-// What was last folded or unfolded, so that it stays that way on every page.
-const folds = new Map(JSON.parse(localStorage.getItem("preview-folds") ?? "[]"));
-
-/** A part under a heading that folds it away. `isForced` opens it, whatever was chosen before. */
-export function makeFold({ key, title, className, isForced = false, isOpenByDefault = true }, ...children) {
-  const summary = makeElement("summary", { textContent: title });
-  const fold = makeElement("details", { className }, summary, ...children);
-
-  fold.open = isForced || (folds.get(key) ?? isOpenByDefault);
-  // A click runs before the element toggles, and only a click is a choice.
-  summary.addEventListener("click", () => {
-    folds.set(key, !fold.open);
-    localStorage.setItem("preview-folds", JSON.stringify([...folds]));
-  });
-
-  return fold;
-}
 
 /**
  * `{name}` becomes an option's value. `{?name:text}` stays while the boolean option is on, and
@@ -52,11 +23,24 @@ function fillCode(template, values) {
 function makeCodeBlock() {
   const body = makeElement("code");
   const copy = makeElement("button", { type: "button", textContent: "Copy" });
+  let code = "";
+  let reset;
+  const say = (label, line) => {
+    copy.textContent = label;
+    announce(line);
+    clearTimeout(reset);
+    reset = setTimeout(() => (copy.textContent = "Copy"), 1500);
+  };
 
   copy.onclick = async () => {
-    await navigator.clipboard.writeText(body.textContent);
-    copy.textContent = "Copied";
-    setTimeout(() => (copy.textContent = "Copy"), 1500);
+    try {
+      await navigator.clipboard.writeText(code);
+      say("Copied", "Code copied.");
+    } catch {
+      // Where the browser gives no clipboard, as over plain HTTP to another computer.
+      getSelection().selectAllChildren(body);
+      say("Selected", "Code selected. Copy it with the keyboard.");
+    }
   };
 
   // A long line scrolls, so the keyboard has to reach it.
@@ -64,13 +48,13 @@ function makeCodeBlock() {
 
   return {
     element: makeElement("div", { className: "code" }, lines, copy),
-    show: (code) => (body.textContent = code),
+    show: (next) => {
+      code = next;
+      // The colorer escapes the code, so this is the one markup that the workbench assigns.
+      body.innerHTML = highlight(code);
+    },
   };
 }
-
-/** Text with its `code` spans marked up. */
-export const prose = (text) =>
-  text.split("`").map((part, index) => (index % 2 ? makeElement("code", { textContent: part }) : part));
 
 function makeHeading(entry) {
   return [
@@ -80,11 +64,36 @@ function makeHeading(entry) {
   ];
 }
 
-/** One button for each state. */
+const listNames = (names) =>
+  names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+
+const holdsNothing = (state) => Object.keys(state.values ?? {}).length === 0 && !state.every?.length;
+
+/** What a state does to the options, in words. */
+function describeHeld(entry, state) {
+  const set = Object.keys(state.values ?? {});
+  const every = state.every ?? [];
+  const free = entry.states.find(holdsNothing);
+  const lines = [];
+
+  if (set.length > 0) {
+    lines.push(`This state sets ${listNames(set)}.`);
+    if (free) lines.push(`Pick “${free.title}” to change ${set.length > 1 ? "them" : "it"}.`);
+  }
+
+  if (every.length > 0) lines.push(`This state shows every value of ${listNames(every)}.`);
+  // Where another state holds something, its line keeps the room, which would else look empty here.
+  if (lines.length === 0 && entry.controls && !entry.states.every(holdsNothing)) {
+    lines.push("Every option is yours to change.");
+  }
+
+  return lines.join(" ");
+}
+
+/** One button for each state, and under them a line about the chosen one. */
 function makeStates(entry, context, onChange) {
-  const about = makeElement("p");
   const buttons = entry.states.map((state) => {
-    const button = makeElement("button", { type: "button", textContent: state.title });
+    const button = makeElement("button", { type: "button", textContent: state.title, "data-text": state.title });
 
     button.onclick = () => {
       context.state = state.id;
@@ -94,12 +103,17 @@ function makeStates(entry, context, onChange) {
 
     return [state, button];
   });
+  const lines = entry.states.map((state) => {
+    const text = [state.about, describeHeld(entry, state)].filter(Boolean).join(" ");
+
+    return [state, makeElement("p", { textContent: text })];
+  });
+  const hasLines = lines.some(([, line]) => line.textContent);
   const show = () => {
     const current = findState(entry, context.state);
 
     for (const [state, button] of buttons) button.setAttribute("aria-pressed", String(state === current));
-    about.textContent = current.about ?? "";
-    about.hidden = !current.about;
+    for (const [state, line] of lines) line.classList.toggle("shown", state === current);
   };
 
   show();
@@ -109,62 +123,9 @@ function makeStates(entry, context, onChange) {
     { className: "states", role: "group", "aria-label": "State" },
     makeElement("span", { textContent: "State" }),
     ...buttons.map(([, button]) => button),
-    about,
+    // All the lines lie in one place, so the longest keeps its height and nothing below moves.
+    hasLines && makeElement("div", { className: "state-lines" }, ...lines.map(([, line]) => line)),
   );
-}
-
-/** Each option with what it does. One the state decides is shown, and cannot be changed. */
-function makeOptions(entry, context, onChange) {
-  const fields = Object.entries(entry.controls ?? {}).map(([name, control]) => {
-    const id = `option-${name}`;
-    const about = makeElement("small", { id: `${id}-about` });
-    let input;
-
-    if (control.kind === "select") {
-      input = makeElement(
-        "select",
-        { id },
-        ...control.options.map((option) => makeElement("option", { textContent: option })),
-      );
-    } else {
-      input = makeElement("input", { id, type: control.kind === "boolean" ? "checkbox" : "text" });
-    }
-
-    input.setAttribute("aria-describedby", about.id);
-    input.name = name;
-    input.addEventListener(control.kind === "text" ? "input" : "change", () => {
-      context.values[name] = String(control.kind === "boolean" ? input.checked : input.value);
-      onChange();
-    });
-
-    const label = makeElement("label", { htmlFor: id }, makeElement("code", { textContent: name }));
-
-    return { name, control, input, about, element: makeElement("div", { className: "option" }, label, input, about) };
-  });
-  const show = () => {
-    const state = findState(entry, context.state);
-    const values = resolveValues(entry, state.id, context.values);
-
-    for (const { name, control, input, about } of fields) {
-      const isSet = state.values?.[name] !== undefined;
-      const isAll = state.every?.includes(name) ?? false;
-
-      if (control.kind === "boolean") input.checked = values[name];
-      else if (input.value !== values[name]) input.value = values[name];
-      input.disabled = isSet || isAll;
-      about.className = isSet || isAll ? "forced" : "";
-      const locked = isSet ? `Set by the state “${state.title}”.` : "Every value is shown.";
-
-      about.replaceChildren(...prose(isSet || isAll ? locked : control.about));
-    }
-  };
-
-  show();
-
-  const element =
-    fields.length > 0 ? makeElement("div", { className: "options" }, ...fields.map((field) => field.element)) : null;
-
-  return { element, show };
 }
 
 function makeTable(heads, rows) {
@@ -306,15 +267,17 @@ function renderComponent(entry, context) {
     () => context.address(entry, findState(entry, context.state).id),
   );
   const block = entry.code ? makeCodeBlock() : null;
+  const current = () => findState(entry, context.state);
   // A state may bring its own snippet, filled from the options like the entry's.
   const showCode = () => {
-    const state = findState(entry, context.state);
+    const state = current();
 
     block?.show(fillCode(state.code ?? entry.code, resolveValues(entry, state.id, context.values)));
   };
-  const options = makeOptions(entry, context, () => {
+  const options = makeOptions(entry, context.values, (name, value) => {
+    context.values[name] = value;
     preview.refresh();
-    options.show();
+    options.hold(current());
     showCode();
     context.save();
   });
@@ -323,7 +286,7 @@ function renderComponent(entry, context) {
     entry.states.length < 2
       ? null
       : makeStates(entry, context, () => {
-          options.show();
+          options.hold(current());
           showCode();
           context.save();
           void load();
@@ -334,6 +297,7 @@ function renderComponent(entry, context) {
   };
 
   context.first.push(load());
+  options.hold(current());
   showCode();
 
   const card = makeElement(

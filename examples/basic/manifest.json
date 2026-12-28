@@ -23,9 +23,33 @@
           "initial": "primary",
           "about": "The weight of the action."
         },
+        "color": {
+          "kind": "select",
+          "options": [
+            { "value": "blue", "color": "#2f5bd8" },
+            { "value": "violet", "color": "#7240b8" },
+            { "value": "green", "color": "#1f7a3d" },
+            { "value": "amber", "color": "#8a5a00" },
+            { "value": "gray", "color": "#4b5263" }
+          ],
+          "initial": "blue",
+          "about": "The fill of a `primary` button."
+        },
+        "icon": {
+          "kind": "select",
+          "options": [
+            "none",
+            { "value": "check", "icon": "check.svg" },
+            { "value": "plus", "icon": "plus.svg" },
+            { "value": "check-after", "icon": "check.svg" },
+            { "value": "plus-after", "icon": "plus.svg" }
+          ],
+          "initial": "none",
+          "about": "A picture before the words, or after them."
+        },
         "disabled": { "kind": "boolean", "initial": false, "about": "Cannot be pressed." }
       },
-      "code": "<button class=\"button {variant}\"{?disabled: disabled}>{label}</button>"
+      "code": "<button class=\"button {variant}\" data-color=\"{color}\"{?disabled: disabled}>{?icon=check:<img src=\"check.svg\" alt=\"\"> }{?icon=plus:<img src=\"plus.svg\" alt=\"\"> }{label}{?icon=check-after: <img src=\"check.svg\" alt=\"\">}{?icon=plus-after: <img src=\"plus.svg\" alt=\"\">}</button>"
     },
     {
       "id": "pages/sign-in",

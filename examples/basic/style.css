@@ -41,6 +41,9 @@ html[data-preview-thumbnail] .stage {
   justify-content: center;
 }
 .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   min-height: 40px;
   padding: 0 18px;
   border: 1px solid transparent;
@@ -60,6 +63,23 @@ html[data-preview-thumbnail] .stage {
 }
 .button.danger {
   background: var(--danger);
+}
+.button.primary[data-color="violet"] {
+  background: #7240b8;
+}
+.button.primary[data-color="green"] {
+  background: #1f7a3d;
+}
+.button.primary[data-color="amber"] {
+  background: #8a5a00;
+}
+.button.primary[data-color="gray"] {
+  background: #4b5263;
+}
+/* White on a filled button. */
+.button.primary img,
+.button.danger img {
+  filter: brightness(0) invert(1);
 }
 .button:disabled {
   cursor: not-allowed;

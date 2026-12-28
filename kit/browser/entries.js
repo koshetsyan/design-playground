@@ -16,6 +16,7 @@ const ENTRY_FIELDS = [
 ];
 const STATE_FIELDS = ["id", "title", "about", "code", "values", "every"];
 const CONTROL_FIELDS = ["kind", "about", "initial"];
+const OPTION_FIELDS = ["value", "color", "icon"];
 const PROP_FIELDS = ["name", "type", "about"];
 
 const ENTRY_ID = /^[a-z0-9-]+(\/[a-z0-9-]+)*$/;
@@ -24,7 +25,9 @@ const CONTROL_NAME = /^\w+$/;
 const SCHEME = /^[a-z][a-z0-9+.-]*:/i;
 
 /**
- * @typedef {{ kind: "select" | "boolean" | "text", about: string, initial: string | boolean, options?: string[] }} Control
+ * @typedef {{ value: string, color?: string, icon?: string }} Option
+ * @typedef {{ kind: "select" | "boolean" | "text", about: string, initial: string | boolean,
+ *   options?: (string | Option)[] }} Control
  * @typedef {{ id: string, title: string, about?: string, code?: string,
  *   values?: Record<string, string | boolean>, every?: string[] }} State
  * @typedef {{ id: string, kind: "foundation" | "component" | "page" | "prototype", title: string, about: string,
@@ -50,6 +53,11 @@ const isText = (value) => typeof value === "string" && value !== "";
 const isString = (value) => typeof value === "string";
 const join = (path, name) => (path ? `${path}.${name}` : name);
 
+/** An option of a select as an object, however the list writes it. */
+export const toOption = (option) => (isString(option) ? { value: option } : option);
+
+const listValues = (control) => control.options.map((option) => toOption(option).value);
+
 function checkObject(value, path, fields, what) {
   check(isObject(value), path, "must be an object");
 
@@ -70,14 +78,23 @@ function fits(control, value) {
   if (control.kind === "boolean") return typeof value === "boolean";
   if (control.kind === "text") return isString(value);
 
-  return control.options.includes(value);
+  return listValues(control).includes(value);
 }
 
 function describeFit(control) {
   if (control.kind === "boolean") return "must be true or false";
   if (control.kind === "text") return "must be a string";
 
-  return `must be one of ${control.options.join(", ")}`;
+  return `must be one of ${listValues(control).join(", ")}`;
+}
+
+function checkOption(option, path) {
+  if (isString(option)) return checkRequired(option, path);
+  check(isObject(option), path, "must be a non-empty string or an object");
+  checkObject(option, path, OPTION_FIELDS, "an option");
+  checkRequired(option.value, `${path}.value`);
+  if (option.color !== undefined) checkRequired(option.color, `${path}.color`);
+  if (option.icon !== undefined) checkFile(option.icon, `${path}.icon`);
 }
 
 function checkControl(control, path) {
@@ -90,7 +107,7 @@ function checkControl(control, path) {
   checkRequired(control.about, `${path}.about`);
 
   if (control.kind === "select") {
-    checkArray(control.options, `${path}.options`, checkRequired);
+    checkArray(control.options, `${path}.options`, checkOption);
     check(control.options.length > 0, `${path}.options`, "must have at least one option");
   }
 
@@ -144,18 +161,18 @@ function checkProp(prop, path) {
   for (const field of PROP_FIELDS) check(isString(prop[field]), `${path}.${field}`, "must be a string");
 }
 
-// A frame is a file of the folder: no address of another place, and no query of its own.
-function checkFrame(frame) {
-  checkRequired(frame, "frame");
-  check(!SCHEME.test(frame), "frame", "must be a file of the folder, with no scheme");
-  check(!frame.startsWith("/"), "frame", "must not start with /");
-  check(!/[?#]/.test(frame), "frame", "must not hold ? or #");
+// A file of the folder: no address of another place, and no query of its own.
+function checkFile(file, field) {
+  checkRequired(file, field);
+  check(!SCHEME.test(file), field, "must be a file of the folder, with no scheme");
+  check(!file.startsWith("/"), field, "must not start with /");
+  check(!/[?#]/.test(file), field, "must not hold ? or #");
 
-  const parts = frame.split("/").filter((part) => part !== "" && part !== ".");
+  const parts = file.split("/").filter((part) => part !== "" && part !== ".");
 
-  check(!parts.includes(".."), "frame", "must not hold ..");
-  check(!frame.endsWith("/"), "frame", "must name a file, not a folder");
-  check(parts.length < 2 || parts[0] !== "kit", "frame", "must not be under kit/, which holds the tool's files");
+  check(!parts.includes(".."), field, "must not hold ..");
+  check(!file.endsWith("/"), field, "must name a file, not a folder");
+  check(parts.length < 2 || parts[0] !== "kit", field, "must not be under kit/, which holds the tool's files");
 }
 
 function checkEntry(entry) {
@@ -166,7 +183,7 @@ function checkEntry(entry) {
   checkOptional(entry.group, "group");
   checkOptional(entry.source, "source");
   checkOptional(entry.code, "code");
-  checkFrame(entry.frame);
+  checkFile(entry.frame, "frame");
   checkControls(entry.controls);
   checkStates(entry.states, entry.controls ?? {});
   if (entry.props !== undefined) checkArray(entry.props, "props", checkProp);
@@ -302,11 +319,14 @@ export const readChoices = (query) =>
     [...query].filter(([name]) => name.startsWith("c.")).map(([name, value]) => [name.slice(2), value]),
   );
 
+/** The address of a file of the folder, relative to the site. */
+export const makeFileAddress = (file) => file.split("/").map(encodeURIComponent).join("/");
+
 /** The address of one view of an entry, relative to the site, so that it works under any path. */
 export function makeFrameAddress(entry, { state, theme, values }) {
   const query = new URLSearchParams({ entry: entry.id, state, theme });
 
   for (const [name, value] of Object.entries(values)) query.set(`c.${name}`, value);
 
-  return `${entry.frame.split("/").map(encodeURIComponent).join("/")}?${query}`;
+  return `${makeFileAddress(entry.frame)}?${query}`;
 }

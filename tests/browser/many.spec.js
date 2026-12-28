@@ -1,4 +1,4 @@
-import { expect, test } from "../support/playground.js";
+import { expect, pick, test } from "../support/playground.js";
 
 const LONG = [
   "Überschriftengrößeneinstellungsschaltfläche für Benachrichtigungen und Datenschutz",
@@ -57,6 +57,6 @@ test("a size wider than the window is drawn smaller, and says so", async ({ page
 
   await expect(note).toHaveText(/^1440 px wide, shown at \d+%$/);
 
-  await page.getByLabel("Size").selectOption("fill");
+  await pick(page, "Size", "Fill the space");
   await expect(note).toBeHidden();
 });

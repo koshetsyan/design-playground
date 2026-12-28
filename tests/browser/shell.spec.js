@@ -1,7 +1,8 @@
-import { expect, test } from "../support/playground.js";
+import { dropdown, expect, pick, test } from "../support/playground.js";
 
 const sections = (page) => page.locator("#menu details.section > summary");
 const openSections = (page) => page.locator("#menu details.section[open] > summary");
+const dark = (page) => page.getByRole("switch", { name: "Dark" });
 
 test("the menu has four sections, says which are empty, and finds an entry by its title", async ({ page }) => {
   await page.goto("./");
@@ -30,15 +31,15 @@ test("what was folded, in the menu and the menu itself, stays so after a reload"
 
 test("the size and the theme hold from entry to entry, and after a visit with a bare address", async ({ page }) => {
   await page.goto("./");
-  await page.getByLabel("Size").selectOption("768");
-  await page.getByRole("switch").check();
+  await pick(page, "Size", "Tablet · 768");
+  await dark(page).check();
   await page.getByRole("link", { name: "Sign in" }).click();
 
   await expect(page).toHaveURL(/entry=pages%2Fsign-in&width=768&theme=dark/);
 
   await page.goto("./");
-  await expect(page.getByLabel("Size")).toHaveValue("768");
-  await expect(page.getByRole("switch")).toBeChecked();
+  await expect(dropdown(page, "Size")).toHaveText("Tablet · 768");
+  await expect(dark(page)).toBeChecked();
 });
 
 test.describe("with nothing kept", () => {
@@ -48,7 +49,7 @@ test.describe("with nothing kept", () => {
     await page.goto("./");
 
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-    await expect(page.getByRole("switch")).toBeChecked();
+    await expect(dark(page)).toBeChecked();
   });
 });
 
@@ -75,8 +76,8 @@ test("the keyboard goes through the shell in the order it is seen, with a visibl
   const stops = [
     page.getByRole("button", { name: "Menu" }),
     page.getByRole("link", { name: "Example design system" }),
-    page.getByLabel("Size"),
-    page.getByRole("switch"),
+    dropdown(page, "Size"),
+    dark(page),
     page.getByRole("searchbox"),
     sections(page).first(),
   ];
@@ -86,7 +87,7 @@ test("the keyboard goes through the shell in the order it is seen, with a visibl
     await expect(stop).toBeFocused();
 
     // The switch is unseen, and draws its ring on the track beside it.
-    const ringed = (await stop.getAttribute("role")) === "switch" ? page.locator(".switch .track") : stop;
+    const ringed = (await stop.getAttribute("role")) === "switch" ? page.locator("header .track") : stop;
 
     await expect(ringed).toHaveCSS("outline-style", "solid");
   }

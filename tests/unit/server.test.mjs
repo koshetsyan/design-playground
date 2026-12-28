@@ -132,6 +132,22 @@ test("the name of a missing file is shown as text", async (context) => {
   assert.doesNotMatch(answer.body, /<script>/);
 });
 
+test("the code colorer's files are served, and nothing above them", async (context) => {
+  const { address } = await serve(context, await makeFolder(context));
+
+  for (const target of ["/kit/highlight/index.js", "/kit/highlight/lang/css.js"]) {
+    const answer = await ask(address, target);
+
+    assert.equal(answer.status, 200, target);
+    assert.equal(answer.headers["content-type"], "text/javascript; charset=utf-8", target);
+    assert.match(answer.body, /export/, target);
+  }
+
+  for (const target of ["/kit/highlight/../package.json", "/kit/highlight/%2e%2e/package.json", "/kit/highlight"]) {
+    assert.equal((await ask(address, target)).status, 404, target);
+  }
+});
+
 test("only GET is answered", async (context) => {
   const { address } = await serve(context, await makeFolder(context, { "page.html": "page" }));
 

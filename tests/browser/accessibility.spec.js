@@ -1,16 +1,22 @@
 import AxeBuilder from "@axe-core/playwright";
 
-import { expect, holdBack, shownFrame, test } from "../support/playground.js";
+import { dropdown, expect, holdBack, shownFrame, test } from "../support/playground.js";
 
-// Each row: a surface, its address under the folder that shows it, and what says it is there.
+const openList = (page) => dropdown(page, "color").click();
+
+// Each row: a surface, its address under the folder that shows it, what says it is there, and what
+// has to be done to bring it up.
 const SURFACES = [
   ["the overview", "", null, "main .tile iframe:not(.pending)"],
+  ["a component at rest", "?entry=components/button", null, "main iframe:not(.pending)"],
+  ["a component with a held option", "?entry=components/button&state=disabled", null, ".option.held"],
+  ["a component with a list open", "?entry=components/button", null, ".popup:popover-open", openList],
   ["a notice over an entry", "?entry=components/button&state=gone", null, "#notices p"],
   ["a failed entry", "?entry=components/throws", "failing", "main .failure"],
   ["the panel of problems", "", "broken", "#problems li >> nth=0"],
 ];
 
-for (const [name, address, fixture, sign] of SURFACES) {
+for (const [name, address, fixture, sign, act] of SURFACES) {
   test(`${name} passes axe, wide and narrow, light and dark`, async ({ page, baseURL, serveFixture }) => {
     const folder = fixture ? await serveFixture(fixture) : `${baseURL}`;
 
@@ -18,8 +24,9 @@ for (const [name, address, fixture, sign] of SURFACES) {
       for (const theme of ["light", "dark"]) {
         await page.setViewportSize({ width, height: 800 });
         await page.goto(new URL(`${address}${address ? "&" : "?"}theme=${theme}`, folder).href);
-        await expect(page.locator(sign)).toBeVisible();
         await expect(page.locator("#boot")).toHaveCount(0);
+        await act?.(page);
+        await expect(page.locator(sign)).toBeVisible();
 
         const { violations } = await new AxeBuilder({ page })
           .options({ rules: { "target-size": { enabled: true } } })
@@ -58,7 +65,7 @@ test("the border of a field and the ring of the focus stand out in both themes",
 
     const ground = await colorOf(page.locator("body"), "backgroundColor");
 
-    for (const field of [page.getByLabel("Size"), page.getByLabel("label"), page.locator(".switch .track")]) {
+    for (const field of [dropdown(page, "Size"), page.getByLabel("label"), page.locator("header .track")]) {
       expect(contrast(await colorOf(field, "borderTopColor"), ground)).toBeGreaterThanOrEqual(3);
     }
 
@@ -77,19 +84,28 @@ test.describe("on a touch screen", () => {
     await expect(page.locator("#boot")).toHaveCount(0);
     await page.getByRole("button", { name: "Menu" }).click();
 
-    const targets = page.locator(
-      "header button, header select, .switch, nav a, nav summary, nav input, .notice button, " +
-        ".states button, .panel summary, .options select, .options input[type=text], .code button",
-    );
-    const short = await targets.evaluateAll((elements) =>
-      elements
-        .filter((element) => element.checkVisibility() && element.getBoundingClientRect().height < 43.5)
-        .map((element) => element.outerHTML.slice(0, 80)),
-    );
+    const findShort = (selector) =>
+      page
+        .locator(selector)
+        .evaluateAll((elements) =>
+          elements
+            .filter((element) => element.checkVisibility() && element.getBoundingClientRect().height < 43.5)
+            .map((element) => element.outerHTML.slice(0, 80)),
+        );
 
-    expect(short).toEqual([]);
+    expect(
+      await findShort(
+        "header button, .switch, nav a, nav summary, nav input, .notice button, .states button, " +
+          ".panel summary, .options .dropdown, .options input[type=text], .joined input, .code button",
+      ),
+    ).toEqual([]);
 
-    const fields = page.locator("select, input[type=text], input[type=search]");
+    await page.getByRole("button", { name: "Menu" }).click();
+    await openList(page);
+    await expect(page.getByRole("option").first()).toBeVisible();
+    expect(await findShort("[role=option]")).toEqual([]);
+
+    const fields = page.locator("input[type=text], input[type=search]");
     const sizes = await fields.evaluateAll((elements) => elements.map((element) => getComputedStyle(element).fontSize));
 
     expect([...new Set(sizes)]).toEqual(["16px"]);

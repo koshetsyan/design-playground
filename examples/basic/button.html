@@ -14,19 +14,29 @@
       const stage = document.querySelector("[data-preview-content]");
       const variants = ["primary", "secondary", "danger"];
 
+      const drawButton = (variant, { label, color, icon, disabled }) => {
+        const button = Object.assign(document.createElement("button"), {
+          type: "button",
+          className: `button ${variant}`,
+          textContent: label,
+          disabled,
+        });
+
+        button.dataset.color = color;
+
+        if (icon !== "none") {
+          const picture = Object.assign(new Image(16, 16), { src: `${icon.replace("-after", "")}.svg`, alt: "" });
+
+          button[icon.endsWith("-after") ? "append" : "prepend"](picture);
+        }
+
+        return button;
+      };
+
       preview(({ state, values }) => {
         const shown = state === "variants" ? variants : [values.variant];
 
-        stage.replaceChildren(
-          ...shown.map((variant) =>
-            Object.assign(document.createElement("button"), {
-              type: "button",
-              className: `button ${variant}`,
-              textContent: values.label,
-              disabled: values.disabled,
-            }),
-          ),
-        );
+        stage.replaceChildren(...shown.map((variant) => drawButton(variant, values)));
       });
     </script>
   </body>

@@ -1,0 +1,44 @@
+{
+  "title": "Options",
+  "entries": [
+    {
+      "id": "components/held",
+      "kind": "component",
+      "title": "Held",
+      "about": "Made up for a test.",
+      "frame": "echo.html",
+      "states": [
+        { "id": "free", "title": "As chosen" },
+        {
+          "id": "set",
+          "title": "Set",
+          "about": "Values of its own.",
+          "code": "<set words=\"{words}\" size=\"{size}\">",
+          "values": { "words": "Held words", "loud": true, "tone": "warm", "size": "huge" }
+        },
+        { "id": "every", "title": "Every value", "every": ["tone", "size"] }
+      ],
+      "controls": {
+        "words": { "kind": "text", "initial": "Free words", "about": "What it says." },
+        "loud": { "kind": "boolean", "initial": false, "about": "Says it loudly." },
+        "tone": { "kind": "select", "options": ["plain", "warm", "cold"], "initial": "plain", "about": "Its voice." },
+        "size": {
+          "kind": "select",
+          "options": ["tiny", "small", "medium", "large", "huge"],
+          "initial": "medium",
+          "about": "How big it is."
+        }
+      },
+      "code": "<part words=\"{words}\"{?loud: loud} tone=\"{tone}\"{?size=huge: very}>"
+    },
+    {
+      "id": "components/floating",
+      "kind": "component",
+      "title": "Floating",
+      "about": "Made up for a test.",
+      "frame": "float.html",
+      "height": 320,
+      "states": [{ "id": "default", "title": "Default" }]
+    }
+  ]
+}

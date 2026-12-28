@@ -21,7 +21,8 @@
   },
   "dependencies": {
     "@axe-core/playwright": "^4.14.1",
-    "playwright": "^1.66.1"
+    "playwright": "^1.66.1",
+    "sugar-high": "^2.9.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",

@@ -17,6 +17,8 @@ are relative, so the same folder works at the root of an address and under a pat
 | `/manifest.json` | The folder's list       |
 | `/<file>`        | A file of the folder    |
 
+`/kit/highlight/<file>` is a file of the `lib` folder of `sugar-high`, which colors the code.
+
 - `kit/` at the start of a path always means the tool's files, so a folder cannot use that name.
 - A missing file, a folder, a file or a folder whose name starts with a dot, and a link that leaves
   the served folder are a 404. The page of a 404 carries the error mark.
@@ -97,12 +99,24 @@ In `code`, `{name}` is an option's value. `{?name:text}` stays while a boolean o
 
 ### A control
 
-| Field     | Rule                                                                       |
-| --------- | -------------------------------------------------------------------------- |
-| `kind`    | Required: `select`, `boolean` or `text`                                    |
-| `about`   | Required. What the option does, as a non-empty string                      |
-| `initial` | Required. A value that fits: one of the options, `true` or `false`, a text |
-| `options` | For a `select` alone, and required there: at least one non-empty string    |
+| Field     | Rule                                                                              |
+| --------- | --------------------------------------------------------------------------------- |
+| `kind`    | Required: `select`, `boolean` or `text`                                           |
+| `about`   | Required. What the option does, as a non-empty string                             |
+| `initial` | Required. A value that fits: the value of an option, `true` or `false`, or a text |
+| `options` | For a `select` alone, and required there: at least one option                     |
+
+An option is its value, as a non-empty string, or an object for a value with a mark:
+
+| Field   | Rule                                                                              |
+| ------- | --------------------------------------------------------------------------------- |
+| `value` | Required. A non-empty string                                                      |
+| `color` | Optional. A CSS color, shown as a dot                                             |
+| `icon`  | Optional. A picture, a file of the folder under the rule of `frame`, 16 px square |
+
+`initial`, a state's `values` and `thumbnail` name the value. Up to four options are joined buttons,
+and more are a dropdown, which alone shows the dots and the icons. An icon is drawn as it is, so it
+has to show on a light ground and on a dark one.
 
 ### Problems
 

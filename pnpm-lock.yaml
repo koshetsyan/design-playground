@@ -191,6 +191,9 @@ importers:
       playwright:
         specifier: ^1.66.1
         version: 1.66.1
+      sugar-high:
+        specifier: ^2.9.0
+        version: 2.9.0
     devDependencies:
       '@playwright/test':
         specifier: ^1.66.1
@@ -231,6 +234,9 @@ packages:
     engines: {node: '>=14'}
     hasBin: true
 
+  sugar-high@2.9.0:
+    resolution: {integrity: sha512-Irxc/QbNPuLoAuv1wzwKx0wEsCm8o2f5PknefM0cOlu0iW9HQbh/wJ/+x7i9/ByR22jlxILvqDzx/IVKp6Zspg==}
+
 snapshots:
 
   '@axe-core/playwright@4.14.1(playwright-core@1.66.1)':
@@ -251,3 +257,5 @@ snapshots:
       playwright-core: 1.66.1
 
   prettier@3.10.3: {}
+
+  sugar-high@2.9.0: {}

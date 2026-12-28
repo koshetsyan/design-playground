@@ -1,11 +1,13 @@
-import { expect, shownFrame, test } from "../support/playground.js";
+import { dropdown, expect, pick, shownFrame, test } from "../support/playground.js";
+
+const dark = (page) => page.getByRole("switch", { name: "Dark" });
 
 test("an address reopens what it shows, over what was kept where it is opened", async ({ page, browser, baseURL }) => {
   await page.goto("./?entry=components/button");
   await page.getByRole("button", { name: "Every variant" }).click();
   await page.getByLabel("label").fill("Send");
-  await page.getByLabel("Size").selectOption("768");
-  await page.getByRole("switch").check();
+  await pick(page, "Size", "Tablet · 768");
+  await dark(page).check();
 
   const other = await browser.newContext({ baseURL });
   const second = await other.newPage();
@@ -18,8 +20,8 @@ test("an address reopens what it shows, over what was kept where it is opened", 
 
   await expect(second.getByRole("button", { name: "Every variant" })).toHaveAttribute("aria-pressed", "true");
   await expect(second.getByLabel("label")).toHaveValue("Send");
-  await expect(second.getByLabel("Size")).toHaveValue("768");
-  await expect(second.getByRole("switch")).toBeChecked();
+  await expect(dropdown(second, "Size")).toHaveText("Tablet · 768");
+  await expect(dark(second)).toBeChecked();
   await expect(shownFrame(second).getByRole("button", { name: "Send" })).toHaveCount(3);
   await other.close();
 });
@@ -59,11 +61,11 @@ test("back and forward move from entry to entry, and keep the theme chosen last"
     .getByRole("link", { name: /Button/ })
     .click();
   await page.getByRole("button", { name: "Disabled" }).click();
-  await page.getByRole("switch").check();
+  await dark(page).check();
 
   await page.goBack();
   await expect(heading).toHaveText("All components");
-  await expect(page.getByRole("switch")).toBeChecked();
+  await expect(dark(page)).toBeChecked();
   await expect(page).toHaveURL(/theme=dark/);
 
   await page.goForward();
