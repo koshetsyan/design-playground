@@ -120,6 +120,7 @@ const FAILING = [
   ["script-throws", `preview(); throw new Error("after the start");`, "after the start"],
   ["promise-is-lost", `preview(); void Promise.reject(new Error("lost"));`, "lost"],
   ["no-message", `preview(() => { throw new Error(); });`, "The page failed with no message."],
+  ["opens-nothing", `preview(({ open }) => open("gone"));`, "“gone” is not a screen of this prototype."],
 ];
 
 const makeEntry = (id, change) => ({

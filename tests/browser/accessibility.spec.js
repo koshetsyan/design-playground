@@ -3,6 +3,13 @@ import AxeBuilder from "@axe-core/playwright";
 import { dropdown, expect, holdBack, shownFrame, test } from "../support/playground.js";
 
 const openList = (page) => dropdown(page, "color").click();
+const FRAME = "main iframe:not(.pending)";
+const followLink = (frame) => frame.getByRole("link", { name: "Settings" }).click();
+
+async function goToPlan(page) {
+  await shownFrame(page).getByRole("button", { name: "Continue" }).click();
+  await expect(shownFrame(page).getByRole("heading", { name: "Pick a plan" })).toBeVisible();
+}
 
 // Each row: a surface, its address under the folder that shows it, what says it is there, and what
 // has to be done to bring it up.
@@ -14,6 +21,11 @@ const SURFACES = [
   ["a notice over an entry", "?entry=components/button&state=gone", null, "#notices p"],
   ["a failed entry", "?entry=components/throws", "failing", "main .failure"],
   ["the panel of problems", "", "broken", "#problems li >> nth=0"],
+  ["a page with a link notice", "?entry=pages/orders", null, FRAME, (page) => followLink(shownFrame(page))],
+  ["a page alone with a link notice", "orders.html?entry=pages/orders", null, "preview-notice button", followLink],
+  ["a prototype on a later screen", "?entry=prototypes/sign-up", null, FRAME, goToPlan],
+  ["an image", "?entry=prototypes/sketch", null, FRAME],
+  ["an image alone", "kit/image.html?entry=prototypes/sketch", null, "img"],
 ];
 
 for (const [name, address, fixture, sign, act] of SURFACES) {
@@ -23,7 +35,7 @@ for (const [name, address, fixture, sign, act] of SURFACES) {
     for (const width of [320, 1440]) {
       for (const theme of ["light", "dark"]) {
         await page.setViewportSize({ width, height: 800 });
-        await page.goto(new URL(`${address}${address ? "&" : "?"}theme=${theme}`, folder).href);
+        await page.goto(new URL(`${address}${address.includes("?") ? "&" : "?"}theme=${theme}`, folder).href);
         await expect(page.locator("#boot")).toHaveCount(0);
         await act?.(page);
         await expect(page.locator(sign)).toBeVisible();
@@ -109,7 +121,41 @@ test.describe("on a touch screen", () => {
     const sizes = await fields.evaluateAll((elements) => elements.map((element) => getComputedStyle(element).fontSize));
 
     expect([...new Set(sizes)]).toEqual(["16px"]);
+
+    await page.goto("./?entry=prototypes/sign-up");
+    await expect(shownFrame(page).getByRole("button", { name: "Continue" })).toBeVisible();
+    expect(await findShort(".view-bar button, .view-bar .button")).toEqual([]);
+
+    await page.goto("./?entry=pages/orders");
+    await followLink(shownFrame(page));
+    const close = await shownFrame(page).getByRole("button", { name: "Close" }).boundingBox();
+
+    expect(Math.min(close.width, close.height)).toBeGreaterThanOrEqual(43.5);
   });
+});
+
+test("Back, Restart and the scenarios work by keyboard, and Back takes focus with nowhere to go", async ({ page }) => {
+  await page.goto("./?entry=prototypes/sign-up");
+
+  const frame = shownFrame(page);
+  const heading = frame.getByRole("heading", { level: 1 });
+  const press = async (name) => {
+    await page.getByRole("button", { name }).focus();
+    await page.keyboard.press("Enter");
+  };
+
+  await goToPlan(page);
+  await press("Back");
+  await expect(heading).toHaveText("Your details");
+  await expect(page.getByRole("button", { name: "Back" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Back" })).toHaveAttribute("aria-disabled", "true");
+
+  await goToPlan(page);
+  await press("Restart");
+  await expect(heading).toHaveText("Your details");
+
+  await press("Invited");
+  await expect(frame.getByLabel("Name")).toHaveValue("Sam Reed");
 });
 
 test("what appears by itself is in an announced region, and takes no focus", async ({ page, serveFixture }) => {

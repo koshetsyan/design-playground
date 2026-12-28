@@ -25,15 +25,20 @@ export class Preview {
   /**
    * `height` is "content" to follow the entry, or "fill" to take the box it is given. `minHeight`
    * leaves room for what floats above the content; `thumbnail` tells the frame to center it.
-   * `onFailure` is told why, once for each load that fails.
+   * `onFailure` is told why, at which address and whether the frame was on screen, once for each
+   * failure, and `onBackChange` whether the shown frame has a screen to go back to.
    */
-  constructor({ title, width = "fill", height = "content", minHeight = 0, thumbnail = false, onFailure = () => {} }) {
+  constructor(settings) {
+    const { title, width = "fill", height = "content", minHeight = 0, thumbnail = false } = settings;
+    const { onFailure = () => {}, onBackChange = () => {} } = settings;
+
     this.title = title;
     this.minHeight = minHeight;
     this.thumbnail = thumbnail;
     this.width = width;
     this.height = height;
     this.onFailure = onFailure;
+    this.onBackChange = onBackChange;
     this.contentHeight = 80;
     this.request = 0;
     this.shown = null;
@@ -94,7 +99,7 @@ export class Preview {
 
     clearTimeout(slow);
     if (request !== this.request) return;
-    if (failure !== null) return this.fail(failure ?? NOT_READY);
+    if (failure !== null) return this.fail(failure ?? NOT_READY, frame);
 
     this.shown?.remove();
     this.shown = frame;
@@ -105,30 +110,41 @@ export class Preview {
     this.element.classList.remove("busy");
     this.follow(frame);
     if (this.latest) this.send(this.latest);
-    this.watchForFailure(frame);
+    this.watchMarks(frame);
   }
 
   // The frame goes, so that the next choice loads anew.
-  fail(reason) {
+  fail(reason, frame) {
+    const wasShown = this.shown === frame;
+
     this.viewport.replaceChildren();
     this.shown = null;
     this.pending = null;
     this.spinner.remove();
     this.element.classList.remove("busy");
     this.fit();
-    this.onFailure(reason);
+    this.onBackChange(false);
+    this.onFailure(reason, frame.getAttribute("src"), wasShown);
   }
 
-  // A page can also fail after it has drawn, such as on a change of an option. A frame that another
-  // is about to replace says nothing worth keeping.
-  watchForFailure(frame) {
+  // A drawn page says when it has a screen to go back to, and it can still fail, such as on a
+  // change of an option. A failure of a frame that another is about to replace is not worth keeping.
+  watchMarks(frame) {
     const root = frame.contentDocument.documentElement;
     const check = () => {
-      if (this.shown === frame && !this.pending && root.hasAttribute("data-preview-error")) this.fail(readMark(frame));
+      if (this.shown !== frame) return;
+      this.onBackChange(root.hasAttribute("data-preview-back"));
+      if (!this.pending && root.hasAttribute("data-preview-error")) this.fail(readMark(frame), frame);
     };
+    const marks = { attributeFilter: ["data-preview-error", "data-preview-back"] };
 
-    new frame.contentWindow.MutationObserver(check).observe(root, { attributeFilter: ["data-preview-error"] });
+    new frame.contentWindow.MutationObserver(check).observe(root, marks);
     check();
+  }
+
+  /** Takes the shown frame one screen back. It does nothing on the first screen. */
+  back() {
+    this.shown?.contentWindow.postMessage({ type: "preview:back" }, location.origin);
   }
 
   /**

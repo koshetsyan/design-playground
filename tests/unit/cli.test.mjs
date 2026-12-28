@@ -51,7 +51,14 @@ test("list gives one line for each entry: id, title and number of states", async
   const { code, stdout, stderr } = await run("list", EXAMPLE);
 
   assert.equal(code, 0);
-  assert.equal(stdout, "components/button\tButton\t3 states\npages/sign-in\tSign in\t2 states\n");
+  assert.deepEqual(stdout.split("\n"), [
+    "components/button\tButton\t3 states",
+    "pages/sign-in\tSign in\t2 states",
+    "pages/orders\tOrders\t4 states",
+    "prototypes/sign-up\tSign up\t2 states",
+    "prototypes/sketch\tDashboard sketch\t1 state",
+    "",
+  ]);
   assert.equal(stderr, "");
 });
 

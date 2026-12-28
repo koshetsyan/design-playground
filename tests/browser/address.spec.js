@@ -32,6 +32,11 @@ const REST = "width=fill&theme=light";
 const UNKNOWN = [
   ["entry=gone", ["No entry has the id “gone”. This is the overview."], REST],
   [`${BUTTON}&state=gone`, ["Button has no state “gone”. This is “One button”."], `${BUTTON}&${REST}`],
+  [
+    "entry=pages%2Forders&state=gone",
+    ["Orders has no scenario “gone”. This is “Filled”."],
+    `entry=pages%2Forders&${REST}`,
+  ],
   [`${BUTTON}&c.tone=x`, ["Button has no option “tone”."], `${BUTTON}&${REST}`],
   [`${BUTTON}&c.variant=loud`, ["variant has no value “loud”. It is “primary”."], `${BUTTON}&${REST}`],
   [`${BUTTON}&width=9000&theme=sepia`, [], `${BUTTON}&${REST}`],

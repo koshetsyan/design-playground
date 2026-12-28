@@ -66,22 +66,24 @@ A field that is not in these tables is a mistake, so that a misspelled one is fo
 
 ### An entry
 
-| Field       | Rule                                                                                                       |
-| ----------- | ---------------------------------------------------------------------------------------------------------- |
-| `id`        | Required. Lowercase letters, digits and `-`, in parts divided by `/`. No two entries share one             |
-| `kind`      | Required. The menu's section: `foundation`, `component`, `page` or `prototype`                             |
-| `title`     | Required. A non-empty string                                                                               |
-| `about`     | Required. A non-empty string                                                                               |
-| `frame`     | Required. The page, a file of the folder: no scheme, no leading `/`, no `..`, `?` or `#`, not under `kit/` |
-| `states`    | Required. At least one state. The first is the default                                                     |
-| `group`     | Optional string. A folder inside the section                                                               |
-| `source`    | Optional string. Where the thing shown is written                                                          |
-| `controls`  | Optional. The options that a reader changes, by name. A name holds letters, digits and `_`                 |
-| `code`      | Optional string. A snippet, filled from the options (see below)                                            |
-| `props`     | Optional. Props without an option: `{ "name", "type", "about" }`, all strings                              |
-| `usage`     | Optional. Lines of guidance, as strings                                                                    |
-| `height`    | Optional number, 0 or more. The least height of the stage, for what floats above the page                  |
-| `thumbnail` | Optional. Option values that the overview's picture is drawn with                                          |
+| Field       | Rule                                                                                                 |
+| ----------- | ---------------------------------------------------------------------------------------------------- |
+| `id`        | Required. Lowercase letters, digits and `-`, in parts divided by `/`. No two entries share one       |
+| `kind`      | Required. The menu's section: `foundation`, `component`, `page` or `prototype`                       |
+| `title`     | Required. A non-empty string                                                                         |
+| `about`     | Required. A non-empty string                                                                         |
+| `frame`     | The page, a file of the folder: no scheme, no leading `/`, no `..`, `?` or `#`, not under `kit/`     |
+| `image`     | A picture in place of the page, a file under the rule of `frame`. An entry has one of the two        |
+| `screens`   | Optional, for a `prototype` with a `frame`. Names like state ids, none twice. The first is the start |
+| `states`    | Required. At least one state. The first is the default. A page and a prototype call them scenarios   |
+| `group`     | Optional string. A folder inside the section                                                         |
+| `source`    | Optional string. Where the thing shown is written                                                    |
+| `controls`  | Optional. The options that a reader changes, by name. A name holds letters, digits and `_`           |
+| `code`      | Optional string. A snippet, filled from the options (see below)                                      |
+| `props`     | Optional. Props without an option: `{ "name", "type", "about" }`, all strings                        |
+| `usage`     | Optional. Lines of guidance, as strings                                                              |
+| `height`    | Optional number, 0 or more. The least height of the stage, for what floats above the page            |
+| `thumbnail` | Optional. Option values that the overview's picture is drawn with                                    |
 
 In `code`, `{name}` is an option's value. `{?name:text}` stays while a boolean option is on, and
 `{?name=value:text}` while the option has that value.
@@ -132,7 +134,8 @@ field of the list itself takes its default.
 
 The playground opens `<frame>?entry=<id>&state=<id>&theme=<light|dark>&c.<option>=<value>`. The page
 shows the entry alone, so the window's width is the entry's width. It uses made-up data only, and a
-load starts again from the state's data.
+load starts again from the state's data. An address with `screen=<name>` opens that screen of a
+prototype. An entry with an `image` needs no page: the playground draws it with `kit/image.html`.
 
 The page imports the helper by an address relative to itself, `./kit/frame.js` at the folder's root:
 
@@ -150,13 +153,29 @@ The page imports the helper by an address relative to itself, `./kit/frame.js` a
 `preview(draw)` does the rest:
 
 - It sets `data-theme` on `<html>` to `light` or `dark`.
-- It calls `draw` with `{ entry, state, values }`. A value is what the state sets, else what the
-  reader chose, else the initial value. A boolean option is `true` or `false`.
-- It calls `draw` again on every change of theme or options, with no load, and one draw at a time.
-  `draw` may return a promise. A later draw must not wipe what a person typed.
+- It calls `draw` with `{ entry, state, screen, values, open }`. A value is what the state sets,
+  else what the reader chose, else the initial value. A boolean option is `true` or `false`.
+  `screen` is the screen of a prototype, or `""`, and `open(name)` moves to another screen.
+- It calls `draw` again on every change of theme, options or screen, with no load, and one draw at a
+  time. `draw` may return a promise. A later draw must not wipe what a person did on the same
+  screen.
+- It keeps links and forms in the page, as below.
 - It sets the marks below.
 
 A page with nothing to draw calls `preview()`.
+
+### Links and forms
+
+An entry leads nowhere, with no code of its own for it:
+
+- `<a href="#name">` opens the screen of that name. Another `#` link and a `javascript:` link stay
+  with the browser.
+- Any other link goes nowhere, and a notice at the foot of the page says where it would go.
+- A form sends nothing. A form of a dialog, with `method="dialog"`, still closes it.
+- A click or a submit that the page itself handled, with `preventDefault()`, is left alone.
+
+A page that moves by script is not held back, such as by setting `location` or by calling
+`form.submit()`. Nor is a form inside a shadow tree.
 
 ### Between a page and the playground
 
@@ -166,7 +185,9 @@ A page with nothing to draw calls `preview()`.
 | `data-preview-error="<reason>"`   | On `<html>`: the page threw, lost a promise, or has no entry. Read it before the ready mark     |
 | `data-preview-content`            | On one element of a component or a foundation, whose height is the entry's height               |
 | `data-preview-thumbnail`          | Set on `<html>` by the workbench for a picture of the overview. The page may center its content |
+| `data-preview-back`               | On `<html>`: there is a screen to go back to                                                    |
 | `{ type: "preview:update", ... }` | A message with `theme` and `values`, from the same origin, that the helper draws again with     |
+| `{ type: "preview:back" }`        | A message from the same origin that takes a prototype one screen back                           |
 
 A page whose script does not load, for a syntax error or a missing import, never says that it is
 ready.

@@ -53,6 +53,13 @@ test("a list without a title and widths takes the defaults", () => {
   assert.deepEqual(widths, [320, 390, 768, 1024, 1440]);
 });
 
+test("a prototype may name its screens, and an entry may be a picture", () => {
+  const flow = { ...CARD, id: "prototypes/flow", kind: "prototype", screens: ["one", "two"] };
+  const sketch = { ...CARD, id: "prototypes/sketch", kind: "prototype", frame: undefined, image: "sketch.png" };
+
+  assert.deepEqual(readEntries({ entries: [flow, sketch] }).problems, []);
+});
+
 test("an option may be an object, whose value is what is named", () => {
   const options = ["small", { value: "large", color: "#b4232c", icon: "icons/large.svg" }];
   const size = { ...BUTTON.controls.size, options, initial: "large" };
@@ -81,6 +88,13 @@ const WRONG_FIELDS = [
   ["a frame with a fragment", { frame: "button.html#top" }, "frame"],
   ["a frame that is a folder", { frame: "pages/" }, "frame"],
   ["a frame among the tool's files", { frame: "./kit/button.html" }, "frame"],
+  ["an image beside a frame", { image: "a.png" }, "image"],
+  ["an image above the folder", { frame: undefined, image: "../a.png" }, "image"],
+  ["screens outside a prototype", { screens: ["a"] }, "screens"],
+  ["screens of a picture", { kind: "prototype", frame: undefined, image: "a.png", screens: ["a"] }, "screens"],
+  ["an empty list of screens", { kind: "prototype", screens: [] }, "screens"],
+  ["a screen name with a space", { kind: "prototype", screens: ["two words"] }, "screens[0]"],
+  ["two screens with one name", { kind: "prototype", screens: ["a", "a"] }, "screens[1]"],
   ["no states", { states: undefined }, "states"],
   ["an empty list of states", { states: [] }, "states"],
   ["a state that is not an object", { states: ["default"] }, "states[0]"],
@@ -283,6 +297,13 @@ test("the address of a frame is relative and carries the view", () => {
   });
 
   assert.equal(address, "button.html?entry=components%2Fbutton&state=off&theme=dark&c.label=a+%26+b");
+});
+
+test("the address of a picture is a page of the tool, and a screen is named when given", () => {
+  const view = { state: "a", screen: "two", theme: "light", values: {} };
+  const address = makeFrameAddress({ ...CARD, frame: undefined, image: "sketch.png" }, view);
+
+  assert.equal(address, "kit/image.html?entry=components%2Fcard&state=a&theme=light&screen=two");
 });
 
 test("a file name that holds a sign of an address stays a file name", () => {

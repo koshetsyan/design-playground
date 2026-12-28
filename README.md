@@ -72,6 +72,9 @@ The page draws it, and the helper does the rest:
 </script>
 ```
 
+A page lists its scenarios as `states`. A prototype may also list its `screens`, which its links
+move between, or name an `image` in place of a page. The example has one of each.
+
 Every field is in [`kit/CONTRACT.md`](kit/CONTRACT.md).
 
 ## Screenshots and checks

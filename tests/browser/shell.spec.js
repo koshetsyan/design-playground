@@ -8,7 +8,7 @@ test("the menu has four sections, says which are empty, and finds an entry by it
   await page.goto("./");
 
   await expect(sections(page)).toHaveText(["Foundations", "Components", "Pages", "Prototypes"]);
-  await expect(page.locator("#menu .empty")).toHaveText(["No foundations yet.", "No prototypes yet."]);
+  await expect(page.locator("#menu .empty")).toHaveText(["No foundations yet."]);
 
   await page.getByRole("searchbox").fill("butt");
   await expect(sections(page)).toHaveText(["Components"]);
@@ -113,6 +113,68 @@ test.describe("in a narrow window", () => {
     await page.getByRole("link", { name: "Sign in" }).click();
     await expect(menu).toBeHidden();
   });
+});
+
+test("a long word in any text of an entry wraps, and the page does not scroll sideways", async ({
+  page,
+  serveFiles,
+}) => {
+  const long = (field) => `${field}-https://example.com/${"long".repeat(30)}`;
+  const word = (field) => `${field}${"long".repeat(30)}`;
+  const texts = {
+    title: word("title"),
+    about: long("about"),
+    group: word("group"),
+    source: long("source"),
+    frame: "card.html",
+  };
+  const component = {
+    ...texts,
+    id: "components/long",
+    kind: "component",
+    code: long("code"),
+    usage: [long("usage"), `\`${word("code")}\``],
+    props: [{ name: word("name"), type: long("type"), about: long("prop") }],
+    controls: {
+      [word("control")]: { kind: "select", about: long("control"), options: [word("option"), "b"], initial: "b" },
+    },
+    states: [
+      { id: "one", title: word("state"), about: long("state") },
+      { id: "two", title: "Two" },
+    ],
+  };
+  const view = { ...texts, id: "pages/long", kind: "page", states: component.states };
+  const address = await serveFiles({
+    "manifest.json": { title: word("list"), entries: [component, view] },
+    "card.html": `<!doctype html><p data-preview-content>Card</p>
+      <script type="module">import { preview } from "./kit/frame.js"; preview();</script>`,
+  });
+  // How far anything can be scrolled sideways, in the window or in the page beside the menu.
+  const measure = () =>
+    page.evaluate(() =>
+      [document.documentElement, document.querySelector("#page")].map((box) => box.scrollWidth - box.clientWidth),
+    );
+
+  await page.setViewportSize({ width: 320, height: 640 });
+  for (const query of ["", "?entry=components/long", "?entry=pages/long"]) {
+    await page.goto(`${address}${query}`);
+    await expect(page.locator("#boot")).toHaveCount(0);
+    await expect.poll(measure, { message: query }).toEqual([0, 0]);
+  }
+});
+
+test("a link of the menu or a card carries the size and theme of now, for a new tab", async ({ page }) => {
+  await page.goto("./?theme=light");
+
+  const links = [
+    page.getByRole("navigation").getByRole("link", { name: "Sign in" }),
+    page.locator("main").getByRole("link", { name: /Button/ }),
+  ];
+
+  await page.getByRole("switch", { name: "Dark" }).check();
+  await pick(page, "Size", "Phone · 390");
+
+  for (const link of links) await expect(link).toHaveAttribute("href", /width=390&theme=dark/);
 });
 
 test("the overview counts its components, and says where to read when it has none", async ({ page, serveFixture }) => {

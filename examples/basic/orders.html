@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Orders</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main class="wide">
+      <h1>Orders</h1>
+      <p class="links"><a href="#sending">How sending works</a> <a href="/settings">Settings</a></p>
+      <div class="box">
+        <p class="note" role="status" hidden></p>
+        <table hidden>
+          <thead>
+            <tr>
+              <th>Order</th>
+              <th>Customer</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>1042</td>
+              <td>Sam Reed</td>
+              <td>Packed</td>
+            </tr>
+            <tr>
+              <td>1041</td>
+              <td>Kim Osei</td>
+              <td>Sent</td>
+            </tr>
+            <tr>
+              <td>1040</td>
+              <td>Ana Cruz</td>
+              <td>Sent</td>
+            </tr>
+          </tbody>
+        </table>
+        <button type="button" class="button secondary" hidden>Oldest first</button>
+      </div>
+      <h2 id="sending">How sending works</h2>
+      <p>An order is packed on the day it comes in, and sent on the next working day.</p>
+    </main>
+    <script type="module">
+      import { preview } from "./kit/frame.js";
+
+      const MESSAGES = { empty: "No orders yet.", loading: "Loading orders…", failed: "The orders did not load." };
+      const note = document.querySelector(".note");
+      const table = document.querySelector("table");
+      const sort = document.querySelector("button");
+
+      // Handled by the page itself, so the playground leaves it alone.
+      sort.addEventListener("click", () => {
+        const rows = table.tBodies[0];
+
+        rows.append(...[...rows.rows].reverse());
+        sort.textContent = sort.textContent === "Oldest first" ? "Newest first" : "Oldest first";
+      });
+
+      // A scenario is a load of its own, so a later draw has nothing to change.
+      preview(({ state }) => {
+        note.textContent = MESSAGES[state] ?? "";
+        note.hidden = state === "filled";
+        table.hidden = sort.hidden = state !== "filled";
+      });
+    </script>
+  </body>
+</html>

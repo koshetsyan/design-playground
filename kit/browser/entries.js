@@ -12,7 +12,7 @@ const CONTROL_KINDS = ["select", "boolean", "text"];
 const LIST_FIELDS = ["title", "widths", "entries"];
 const ENTRY_FIELDS = [
   ...["id", "kind", "title", "about", "group", "source", "code", "frame"],
-  ...["states", "controls", "props", "usage", "height", "thumbnail"],
+  ...["image", "screens", "states", "controls", "props", "usage", "height", "thumbnail"],
 ];
 const STATE_FIELDS = ["id", "title", "about", "code", "values", "every"];
 const CONTROL_FIELDS = ["kind", "about", "initial"];
@@ -20,7 +20,8 @@ const OPTION_FIELDS = ["value", "color", "icon"];
 const PROP_FIELDS = ["name", "type", "about"];
 
 const ENTRY_ID = /^[a-z0-9-]+(\/[a-z0-9-]+)*$/;
-const STATE_ID = /^[a-z0-9-]+$/;
+// The id of a state or the name of a screen: both go into addresses and file names.
+const SHORT_NAME = /^[a-z0-9-]+$/;
 const CONTROL_NAME = /^\w+$/;
 const SCHEME = /^[a-z][a-z0-9+.-]*:/i;
 
@@ -31,7 +32,8 @@ const SCHEME = /^[a-z][a-z0-9+.-]*:/i;
  * @typedef {{ id: string, title: string, about?: string, code?: string,
  *   values?: Record<string, string | boolean>, every?: string[] }} State
  * @typedef {{ id: string, kind: "foundation" | "component" | "page" | "prototype", title: string, about: string,
- *   group?: string, source?: string, code?: string, frame: string, states: State[],
+ *   group?: string, source?: string, code?: string, frame?: string, image?: string, screens?: string[],
+ *   states: State[],
  *   controls?: Record<string, Control>, props?: { name: string, type: string, about: string }[],
  *   usage?: string[], height?: number, thumbnail?: Record<string, string | boolean> }} Entry
  * @typedef {{ id: string, field: string, message: string }} Problem
@@ -139,7 +141,7 @@ function checkStates(states, controls) {
 
   checkArray(states, "states", (state, path) => {
     checkObject(state, path, STATE_FIELDS, "a state");
-    check(isString(state.id) && STATE_ID.test(state.id), `${path}.id`, "may hold only a-z, 0-9 and -");
+    check(isString(state.id) && SHORT_NAME.test(state.id), `${path}.id`, "may hold only a-z, 0-9 and -");
     check(!ids.has(state.id), `${path}.id`, "is the id of another state of the entry");
     ids.add(state.id);
     checkRequired(state.title, `${path}.title`);
@@ -175,6 +177,26 @@ function checkFile(file, field) {
   check(parts.length < 2 || parts[0] !== "kit", field, "must not be under kit/, which holds the tool's files");
 }
 
+/** What an entry shows: a page of its own, or a picture. */
+function checkShown(entry) {
+  if (entry.image === undefined) return checkFile(entry.frame, "frame");
+  check(entry.frame === undefined, "image", "cannot be given together with frame");
+  checkFile(entry.image, "image");
+}
+
+function checkScreens({ kind, screens, image }) {
+  if (screens === undefined) return;
+  check(kind === "prototype" && image === undefined, "screens", "is only for a prototype with a frame");
+  const names = new Set();
+
+  checkArray(screens, "screens", (name, path) => {
+    check(isString(name) && SHORT_NAME.test(name), path, "may hold only a-z, 0-9 and -");
+    check(!names.has(name), path, "is the name of another screen too");
+    names.add(name);
+  });
+  check(screens.length > 0, "screens", "must have at least one screen");
+}
+
 function checkEntry(entry) {
   checkObject(entry, "", ENTRY_FIELDS, "an entry");
   check(KINDS.includes(entry.kind), "kind", `must be one of ${KINDS.join(", ")}`);
@@ -183,7 +205,8 @@ function checkEntry(entry) {
   checkOptional(entry.group, "group");
   checkOptional(entry.source, "source");
   checkOptional(entry.code, "code");
-  checkFile(entry.frame, "frame");
+  checkShown(entry);
+  checkScreens(entry);
   checkControls(entry.controls);
   checkStates(entry.states, entry.controls ?? {});
   if (entry.props !== undefined) checkArray(entry.props, "props", checkProp);
@@ -323,10 +346,14 @@ export const readChoices = (query) =>
 export const makeFileAddress = (file) => file.split("/").map(encodeURIComponent).join("/");
 
 /** The address of one view of an entry, relative to the site, so that it works under any path. */
-export function makeFrameAddress(entry, { state, theme, values }) {
+export function makeFrameAddress(entry, { state, screen, theme, values }) {
   const query = new URLSearchParams({ entry: entry.id, state, theme });
 
+  if (screen) query.set("screen", screen);
   for (const [name, value] of Object.entries(values)) query.set(`c.${name}`, value);
 
-  return `${makeFileAddress(entry.frame)}?${query}`;
+  // A picture is drawn by a page of the tool.
+  const page = entry.image ? "kit/image.html" : makeFileAddress(entry.frame);
+
+  return `${page}?${query}`;
 }

@@ -90,8 +90,11 @@ function describeHeld(entry, state) {
   return lines.join(" ");
 }
 
-/** One button for each state, and under them a line about the chosen one. */
-function makeStates(entry, context, onChange) {
+/**
+ * One button for each state, and under them a line about the chosen one. A page and a prototype call
+ * their states scenarios.
+ */
+function makeStates(entry, context, onChange, label = "State") {
   const buttons = entry.states.map((state) => {
     const button = makeElement("button", { type: "button", textContent: state.title, "data-text": state.title });
 
@@ -120,8 +123,8 @@ function makeStates(entry, context, onChange) {
 
   return makeElement(
     "div",
-    { className: "states", role: "group", "aria-label": "State" },
-    makeElement("span", { textContent: "State" }),
+    { className: "states", role: "group", "aria-label": label },
+    makeElement("span", { textContent: label }),
     ...buttons.map(([, button]) => button),
     // All the lines lie in one place, so the longest keeps its height and nothing below moves.
     hasLines && makeElement("div", { className: "state-lines" }, ...lines.map(([, line]) => line)),
@@ -155,7 +158,14 @@ function makeStage(settings, context, makeAddress) {
   };
   const preview = new Preview({
     ...settings,
-    onFailure: (reason) => failure.replaceChildren(makeFailure(reason, makeAddress(), retry)),
+    onFailure: (reason, failed, wasShown) => {
+      const address = makeAddress();
+
+      // What was chosen during a load is not what failed, so it gets a load of its own. A frame on
+      // screen was told of each choice, and failed on the last one.
+      if (!wasShown && address !== failed) return void load();
+      failure.replaceChildren(makeFailure(reason, address, retry));
+    },
   });
 
   preview.stage.append(failure);
@@ -337,9 +347,26 @@ function renderComponent(entry, context) {
   return { page: makeElement("div", { className: "doc" }, ...parts), previews: [preview] };
 }
 
-/** A page or a prototype: its states, and the whole height for it. */
+// A prototype's own two buttons. The arrow is for the eye, and the word names the button.
+const makeBarButton = (arrow, title) =>
+  makeElement(
+    "button",
+    { type: "button", className: "way" },
+    makeElement("span", { textContent: arrow, "aria-hidden": "true" }),
+    title,
+  );
+
+/** A page or a prototype: a bar with its scenarios, and the whole height for it. */
 function renderView(entry, context) {
-  const alone = makeElement("a", { textContent: "Open alone", target: "_blank", rel: "noreferrer" });
+  const isPrototype = entry.kind === "prototype";
+  const back = isPrototype ? makeBarButton("←", "Back") : null;
+  const restart = isPrototype ? makeBarButton("↻", "Restart") : null;
+  const alone = makeElement("a", {
+    className: "button",
+    textContent: "Open alone",
+    target: "_blank",
+    rel: "noreferrer",
+  });
   // The bar's "Open alone" follows what the frame shows.
   const makeAddress = () => {
     const address = context.address(entry, findState(entry, context.state).id);
@@ -348,28 +375,46 @@ function renderView(entry, context) {
 
     return address;
   };
+  // It stays in its place and takes the focus where there is nowhere to go, so it is not disabled.
+  const showBack = (canGoBack) => back?.setAttribute("aria-disabled", String(!canGoBack));
   const { preview, load } = makeStage(
-    { title: entry.title, width: context.width, height: "fill" },
+    { title: entry.title, width: context.width, height: "fill", onBackChange: showBack },
     context,
     makeAddress,
   );
-  const states = makeStates(entry, context, () => {
-    context.save();
-    void load();
-  });
+  const scenarios =
+    entry.states.length < 2
+      ? null
+      : makeStates(
+          entry,
+          context,
+          () => {
+            context.save();
+            void load();
+          },
+          "Scenario",
+        );
+
+  if (isPrototype) {
+    showBack(false);
+    back.onclick = () => preview.back();
+    // A new load is the first screen again, with the data as it was.
+    restart.onclick = () => void load();
+  }
 
   preview.refresh = () => {
     makeAddress();
     if (!preview.update(context.theme, context.values)) void load();
   };
 
-  states.append(alone);
   context.first.push(load());
 
+  const title = makeElement("h1", { textContent: entry.title });
+  const head = makeElement("div", { className: "view-head" }, back, restart, title);
   const page = makeElement(
     "div",
     { className: "view" },
-    makeElement("div", { className: "view-bar" }, states),
+    makeElement("div", { className: "view-bar" }, ...[head, scenarios, alone].filter(Boolean)),
     preview.element,
   );
 

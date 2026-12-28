@@ -56,6 +56,9 @@ test("the workbench and an entry work under a path that a proxy takes off", asyn
     await page.goto(`${proxy.address}button.html?entry=components/button`);
     await expect(page.locator("html")).toHaveAttribute("data-preview-ready", "");
 
+    await page.goto(`${proxy.address}?entry=prototypes/sketch`);
+    await expect(frame.getByRole("img", { name: "Dashboard sketch" })).toBeVisible();
+
     expect(failed).toEqual([]);
     expect(proxy.outside.filter((url) => url !== "/favicon.ico")).toEqual([]);
   } finally {

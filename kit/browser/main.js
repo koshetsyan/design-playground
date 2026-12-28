@@ -73,7 +73,10 @@ function checkAddress() {
   const notices = [];
 
   if (view.state && !entry.states.some((state) => state.id === view.state)) {
-    notices.push(`${entry.title} has no state “${view.state}”. This is “${entry.states[0].title}”.`);
+    // A page and a prototype call their states scenarios.
+    const word = entry.kind === "page" || entry.kind === "prototype" ? "scenario" : "state";
+
+    notices.push(`${entry.title} has no ${word} “${view.state}”. This is “${entry.states[0].title}”.`);
     view.state = "";
   }
 
@@ -145,6 +148,10 @@ function makeQuery(id) {
 
 function save() {
   history.replaceState(null, "", makeQuery(view.id));
+  // A new tab takes a link's address as it is written, so each one is written again.
+  for (const link of document.querySelectorAll("a[data-entry]")) {
+    link.setAttribute("href", makeQuery(link.dataset.entry));
+  }
 }
 
 /** Shows what the address names, and corrects an address that names what is not there. */
@@ -171,7 +178,7 @@ function navigate(id) {
 }
 
 function makeLink(id, properties, ...children) {
-  const link = makeElement("a", { ...properties, href: makeQuery(id) }, ...children);
+  const link = makeElement("a", { ...properties, href: makeQuery(id), "data-entry": id }, ...children);
 
   link.addEventListener("click", (event) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey) return;

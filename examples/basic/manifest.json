@@ -62,6 +62,42 @@
         { "id": "empty", "title": "Empty" },
         { "id": "wrong", "title": "Wrong password" }
       ]
+    },
+    {
+      "id": "pages/orders",
+      "kind": "page",
+      "title": "Orders",
+      "about": "A list in each shape that its data gives it.",
+      "source": "examples/basic/orders.html",
+      "frame": "orders.html",
+      "states": [
+        { "id": "filled", "title": "Filled", "about": "Three orders." },
+        { "id": "empty", "title": "Empty", "about": "A shop with no order yet." },
+        { "id": "loading", "title": "Loading", "about": "The data is still on its way." },
+        { "id": "failed", "title": "Failed", "about": "The data did not come." }
+      ]
+    },
+    {
+      "id": "prototypes/sign-up",
+      "kind": "prototype",
+      "title": "Sign up",
+      "about": "Three screens to click through.",
+      "source": "examples/basic/sign-up.html",
+      "frame": "sign-up.html",
+      "screens": ["details", "plan", "done"],
+      "states": [
+        { "id": "new", "title": "New person" },
+        { "id": "invited", "title": "Invited", "about": "An invite has filled in the form." }
+      ]
+    },
+    {
+      "id": "prototypes/sketch",
+      "kind": "prototype",
+      "title": "Dashboard sketch",
+      "about": "A picture, before there is a page.",
+      "source": "examples/basic/sketch.svg",
+      "image": "sketch.svg",
+      "states": [{ "id": "default", "title": "Sketch" }]
     }
   ]
 }

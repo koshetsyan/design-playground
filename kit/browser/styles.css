@@ -420,25 +420,31 @@ main {
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  overflow: auto;
 }
 main:focus-visible {
   outline-offset: -2px;
 }
 #page {
-  flex: 1;
+  /* The notices above it may take all of a short window, and then the whole of it scrolls. */
+  flex: 1 0 min(100%, 240px);
   min-height: 0;
   overflow: auto;
 }
 /* A title or a name may be one long word, in any language. */
 nav,
-.doc h1,
-.doc > p,
+.doc,
 .tile,
 .states,
 .notice,
 #problems,
 .failure {
   overflow-wrap: anywhere;
+}
+
+/* A table scrolls in its own box, so its words stay whole. */
+.table-scroll {
+  overflow-wrap: normal;
 }
 
 .notice {
@@ -794,6 +800,13 @@ th {
   min-height: 0;
   overflow: hidden;
 }
+/* A component drawn far smaller than its size would leave a sliver. */
+.playground .stage {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 80px;
+}
 .width-note {
   margin: 0;
   padding: 4px 10px;
@@ -863,19 +876,57 @@ th {
 .view {
   display: flex;
   flex-direction: column;
-  height: 100%;
+  min-height: 100%;
 }
-.view > .view-bar {
+.view-bar {
+  display: flex;
+  flex-wrap: wrap;
+  /* The words line up, also where a scenario has a line of its own under the choices. */
+  align-items: baseline;
+  gap: 8px 20px;
+  padding: 10px 14px;
   border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+.view-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.view-head h1 {
+  min-width: 0;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+/* Back and Restart stand out, since they are the way out of a screen. */
+.way {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  border-color: var(--field-line);
+  font-weight: 600;
+}
+.way[aria-disabled="true"] {
+  border-color: var(--line);
+  color: var(--muted);
+  font-weight: 400;
+  cursor: not-allowed;
+}
+.way[aria-disabled="true"]:hover {
+  border-color: var(--line);
 }
 .view-bar .states {
+  padding: 0;
   border: 0;
 }
-.view-bar .states a {
+.view-bar > .button {
   margin-left: auto;
 }
+/* It takes the height that the bar leaves, and no less than can be used: then the page scrolls. */
 .view > .preview {
-  flex: 1;
+  flex: 1 0 min(320px, 75dvh);
   min-height: 0;
 }
 /* The frame takes its height from the stage, so the stage must not take it from the frame. */
@@ -1012,7 +1063,6 @@ th {
   .button,
   summary,
   nav a,
-  .states a,
   .states button,
   .code button,
   #home,
@@ -1031,8 +1081,7 @@ th {
   .dropdown {
     min-width: 44px;
   }
-  nav a,
-  .states a {
+  nav a {
     display: flex;
     align-items: center;
   }

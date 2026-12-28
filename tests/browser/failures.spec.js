@@ -101,6 +101,76 @@ test("of two quick choices, the last one is shown", async ({ page, serveFixture 
   await expect(shownFrame(page).getByText("State three")).toBeVisible();
 });
 
+test("a choice made while a load fails is drawn all the same", async ({ page, serveFiles }) => {
+  const entry = {
+    id: "components/picky",
+    kind: "component",
+    title: "Picky",
+    about: "Made up for a test.",
+    frame: "picky.html",
+    states: [{ id: "default", title: "Default" }],
+    controls: { letter: { kind: "select", about: "Which.", options: ["a", "b"], initial: "a" } },
+  };
+  const address = await serveFiles({
+    "manifest.json": { entries: [entry] },
+    "gate.txt": "open",
+    // It fails for “a” alone, and only once the test lets it.
+    "picky.html": `<!doctype html><p></p>
+      <script type="module">
+        import { preview } from "./kit/frame.js";
+        preview(async ({ values }) => {
+          if (values.letter === "a") {
+            await fetch("gate.txt");
+            throw new Error("No “a” here.");
+          }
+          document.querySelector("p").textContent = "Drawn " + values.letter;
+        });
+      </script>`,
+  });
+  const release = await holdBack(page, /gate\.txt/);
+
+  // Through the menu, since at a first load the cover is over the options.
+  await page.goto(`${address}?entry=components/gone`);
+  await page.getByRole("navigation").getByRole("link", { name: "Picky" }).click();
+  await expect(page.locator("main iframe.pending")).toBeAttached();
+  await page.getByRole("radio", { name: "b" }).check();
+  release();
+
+  await expect(shownFrame(page).getByText("Drawn b")).toBeVisible();
+  await expect(panel(page)).toHaveCount(0);
+});
+
+test("a page that fails when a changed option is drawn says why", async ({ page, serveFiles }) => {
+  const entry = {
+    id: "components/once",
+    kind: "component",
+    title: "Once",
+    about: "Made up for a test.",
+    frame: "once.html",
+    states: [{ id: "default", title: "Default" }],
+    controls: { letter: { kind: "select", about: "Which.", options: ["a", "b"], initial: "a" } },
+  };
+  const address = await serveFiles({
+    "manifest.json": { entries: [entry] },
+    // It would draw “b” in a new load, which must not hide that it fails here.
+    "once.html": `<!doctype html><p></p>
+      <script type="module">
+        import { preview } from "./kit/frame.js";
+        let draws = 0;
+        preview(() => {
+          if (++draws > 1) throw new Error("It draws once only.");
+          document.querySelector("p").textContent = "Drawn";
+        });
+      </script>`,
+  });
+
+  await page.goto(`${address}?entry=components/once`);
+  await expect(shownFrame(page).getByText("Drawn")).toBeVisible();
+  await page.getByRole("radio", { name: "b" }).check();
+
+  await expect(panel(page)).toContainText("It draws once only.");
+});
+
 test("a late failure of the shown frame leaves the one on its way alone", async ({ page, serveFixture }) => {
   await page.goto(`${await serveFixture("failing")}?entry=components/good`);
   await expect(shownFrame(page).getByText("State one")).toBeVisible();
