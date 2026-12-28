@@ -42,3 +42,15 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
       - run: pnpm test:browser --project=${{ matrix.browser }}
+
+  image:
+    name: Container image
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: docker build -t design-playground .
+      - run: docker run -d -p 127.0.0.1:4400:4400 design-playground
+      # It takes a moment to start, and until then the connection is refused or reset.
+      - run: curl --fail --retry 20 --retry-delay 1 --retry-all-errors http://127.0.0.1:4400/
+      - run: curl --fail http://127.0.0.1:4400/manifest.json

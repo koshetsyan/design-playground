@@ -128,7 +128,8 @@ its id, the first wrong field and what is wrong, such as
 is named by its place, such as `entries[2]`. Two entries with one id are both left out. A wrong
 field of the list itself takes its default.
 
-`design-playground list <folder>` prints the problems, and `serve` prints them once when it starts.
+`design-playground list <folder>` prints the problems, as `check` and `shoot` do, and `serve` prints
+them once when it starts.
 
 ## An entry's page
 
@@ -156,6 +157,8 @@ The page imports the helper by an address relative to itself, `./kit/frame.js` a
 - It calls `draw` with `{ entry, state, screen, values, open }`. A value is what the state sets,
   else what the reader chose, else the initial value. A boolean option is `true` or `false`.
   `screen` is the screen of a prototype, or `""`, and `open(name)` moves to another screen.
+- When `draw` returns, or what it returns resolves, the page counts as drawn and pictures are taken.
+  What it shows, data included, is on screen by then.
 - It calls `draw` again on every change of theme, options or screen, with no load, and one draw at a
   time. `draw` may return a promise. A later draw must not wipe what a person did on the same
   screen.
@@ -191,3 +194,6 @@ A page that moves by script is not held back, such as by setting `location` or b
 
 A page whose script does not load, for a syntax error or a missing import, never says that it is
 ready.
+
+A page whose script loops forever freezes the whole tab, since a frame shares its thread: close the
+tab and run `design-playground check`, which names an entry that freezes as it loads.
