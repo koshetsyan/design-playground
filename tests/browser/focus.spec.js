@@ -21,7 +21,11 @@ const GRABBING = `<!doctype html>
         field.select();
       };
 
-      button.onclick = take;
+      // As a menu's button does, which then moves the focus itself.
+      button.onpointerdown = (event) => {
+        event.preventDefault();
+        take();
+      };
       dialog.show();
       take();
       setTimeout(() => {

@@ -170,11 +170,12 @@ A page with nothing to draw calls `preview()`.
 
 ### Focus
 
-A page in the playground never takes the focus from it: the reader goes into the page by a press or
-by Tab. Until then, the helper leaves out the script's `focus()` and `select()`, and after a shown
-dialog or popover it puts the focus back where it was. Once the reader is in the page, all of them
-work as usual. A page opened alone is not held back. Nor is an `autofocus` attribute, which Safari
-follows in a frame, so an entry moves the focus by script instead.
+A page in the playground never takes the focus from a control of the playground: the reader goes
+into the page by a press or by Tab. Until then, the helper leaves out the script's `focus()` and
+`select()`, and after a shown dialog or popover it puts the focus back on the control. With no
+control focused, a shown dialog may take it. Once the reader is in the page, all of them work as
+usual. A page opened alone is not held back. Nor is an `autofocus` attribute, which Safari follows
+in a frame, so an entry moves the focus by script instead.
 
 ### Links and forms
 

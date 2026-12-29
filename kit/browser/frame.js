@@ -33,6 +33,17 @@ function report(error) {
 // The reader brings the focus into a framed page, by a press or by Tab, and only then may its script
 // move it. A page that draws anew would else take it from the field that the reader types in.
 function guardFocus(outerPage) {
+  // A page may cancel a press, as a menu's button does, and then the press brings no focus itself.
+  // A click counts too, since a screen reader may send one with no press before it.
+  const takeFocus = window.focus.bind(window);
+  const enter = (event) => {
+    if (event.isTrusted && !document.hasFocus()) takeFocus();
+  };
+
+  // While capturing, so that the page's own handlers may move the focus.
+  addEventListener("pointerdown", enter, true);
+  addEventListener("click", enter, true);
+
   // These only move the focus, so they are left out.
   const movers = [
     [HTMLElement.prototype, "focus"],
