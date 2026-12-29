@@ -30,6 +30,50 @@ function report(error) {
   fail(error);
 }
 
+// The reader brings the focus into a framed page, by a press or by Tab, and only then may its script
+// move it. A page that draws anew would else take it from the field that the reader types in.
+function guardFocus(outerPage) {
+  // These only move the focus, so they are left out.
+  const movers = [
+    [HTMLElement.prototype, "focus"],
+    [SVGElement.prototype, "focus"],
+    [HTMLInputElement.prototype, "select"],
+    [HTMLTextAreaElement.prototype, "select"],
+    [window, "focus"],
+  ];
+  // These show something too, so they run, and the focus goes back.
+  const openers = [
+    [HTMLDialogElement.prototype, "show"],
+    [HTMLDialogElement.prototype, "showModal"],
+    [HTMLElement.prototype, "showPopover"],
+    [HTMLElement.prototype, "togglePopover"],
+  ];
+
+  for (const [owner, name] of movers) {
+    const move = owner[name];
+
+    owner[name] = function (...given) {
+      if (document.hasFocus()) move.apply(this, given);
+    };
+  }
+
+  for (const [owner, name] of openers) {
+    const open = owner[name];
+
+    owner[name] = function (...given) {
+      const held = document.hasFocus() ? null : outerPage.activeElement;
+      const result = open.apply(this, given);
+
+      held?.focus({ preventScroll: true });
+
+      return result;
+    };
+  }
+}
+
+// Null for a page opened alone, and for one that a page of another origin holds.
+if (window.frameElement) guardFocus(window.frameElement.ownerDocument);
+
 // Registered when the module loads, so that an error of the page's own script is caught too.
 addEventListener("error", (event) => {
   // The browser raises this as an error when sizes settle one frame late, and nothing is broken.

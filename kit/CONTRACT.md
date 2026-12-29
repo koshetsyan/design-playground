@@ -162,10 +162,19 @@ The page imports the helper by an address relative to itself, `./kit/frame.js` a
 - It calls `draw` again on every change of theme, options or screen, with no load, and one draw at a
   time. `draw` may return a promise. A later draw must not wipe what a person did on the same
   screen.
+- It keeps the focus out of the page until the reader goes in, as below.
 - It keeps links and forms in the page, as below.
 - It sets the marks below.
 
 A page with nothing to draw calls `preview()`.
+
+### Focus
+
+A page in the playground never takes the focus from it: the reader goes into the page by a press or
+by Tab. Until then, the helper leaves out the script's `focus()` and `select()`, and after a shown
+dialog or popover it puts the focus back where it was. Once the reader is in the page, all of them
+work as usual. A page opened alone is not held back. Nor is an `autofocus` attribute, which Safari
+follows in a frame, so an entry moves the focus by script instead.
 
 ### Links and forms
 
