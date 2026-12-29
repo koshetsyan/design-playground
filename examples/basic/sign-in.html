@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Sign in</title>
-    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="style.css" />
   </head>
   <body>
     <main>
@@ -17,7 +17,7 @@
       </form>
     </main>
     <script type="module">
-      import { preview } from "/kit/frame.js";
+      import { preview } from "./kit/frame.js";
 
       const form = document.querySelector("form");
       const error = document.querySelector(".error");
@@ -28,7 +28,12 @@
         error.hidden = false;
       });
 
+      let isDrawn = false;
+
       preview(({ state }) => {
+        // A state is a load of its own. A later draw is a new theme, and must not wipe what was typed.
+        if (isDrawn) return;
+        isDrawn = true;
         error.hidden = state !== "wrong";
         form.elements.email.value = state === "wrong" ? "sam@example.com" : "";
       });

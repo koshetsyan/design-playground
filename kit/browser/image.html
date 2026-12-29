@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Picture</title>
+    <style>
+      :root {
+        color-scheme: light;
+        background: #ffffff;
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        background: #15161b;
+      }
+      body {
+        margin: 0;
+      }
+      img {
+        display: block;
+        width: 100%;
+      }
+      h1 {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+    </style>
+  </head>
+  <body>
+    <main data-preview-content></main>
+    <script type="module">
+      import { makeFileAddress } from "./entries.js";
+      import { preview, readEntry } from "./frame.js";
+
+      let isDrawn = false;
+
+      // The picture stays as it is on a change of theme, so it is drawn once.
+      preview(async ({ entry }) => {
+        if (isDrawn) return;
+        isDrawn = true;
+
+        const { image, title } = await readEntry(entry);
+        const picture = Object.assign(new Image(), { alt: title, src: `../${makeFileAddress(image)}` });
+
+        await picture.decode().catch(() => {
+          throw new Error(`The image did not load: ${image}.`);
+        });
+        document.title = title;
+        document
+          .querySelector("main")
+          .replaceChildren(Object.assign(document.createElement("h1"), { textContent: title }), picture);
+      });
+    </script>
+  </body>
+</html>

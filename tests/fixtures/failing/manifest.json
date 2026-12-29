@@ -1,0 +1,102 @@
+{
+  "title": "Failing entries",
+  "entries": [
+    {
+      "id": "components/good",
+      "kind": "component",
+      "title": "Good",
+      "about": "Made up for a test.",
+      "frame": "good.html",
+      "states": [
+        {
+          "id": "one",
+          "title": "One"
+        },
+        {
+          "id": "two",
+          "title": "Two"
+        },
+        {
+          "id": "three",
+          "title": "Three"
+        }
+      ]
+    },
+    {
+      "id": "components/throws",
+      "kind": "component",
+      "title": "Throws",
+      "about": "Made up for a test.",
+      "frame": "throws.html",
+      "states": [
+        {
+          "id": "default",
+          "title": "Broken"
+        },
+        {
+          "id": "works",
+          "title": "Works"
+        }
+      ]
+    },
+    {
+      "id": "components/late",
+      "kind": "component",
+      "title": "Late",
+      "about": "Made up for a test.",
+      "frame": "late.html",
+      "states": [
+        {
+          "id": "default",
+          "title": "Default"
+        }
+      ],
+      "controls": {
+        "loud": {
+          "kind": "boolean",
+          "initial": false,
+          "about": "Fails the next draw."
+        }
+      }
+    },
+    {
+      "id": "components/flaky",
+      "kind": "component",
+      "title": "Flaky",
+      "about": "Made up for a test.",
+      "frame": "flaky.html",
+      "states": [
+        {
+          "id": "default",
+          "title": "Default"
+        }
+      ]
+    },
+    {
+      "id": "components/silent",
+      "kind": "component",
+      "title": "Silent",
+      "about": "Made up for a test.",
+      "frame": "silent.html",
+      "states": [
+        {
+          "id": "default",
+          "title": "Default"
+        }
+      ]
+    },
+    {
+      "id": "components/missing",
+      "kind": "component",
+      "title": "Missing",
+      "about": "Made up for a test.",
+      "frame": "gone.html",
+      "states": [
+        {
+          "id": "default",
+          "title": "Default"
+        }
+      ]
+    }
+  ]
+}

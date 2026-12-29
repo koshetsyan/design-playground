@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Fixture</title>
+  </head>
+  <body>
+    <p data-preview-content></p>
+    <script type="module">
+      import { preview } from "./kit/frame.js";
+
+      const content = document.querySelector("[data-preview-content]");
+
+      preview(({ state }) => {
+        if (state !== "works") throw new Error("<b>Broken</b> on purpose.");
+        content.textContent = "Drawn";
+      });
+    </script>
+  </body>
+</html>

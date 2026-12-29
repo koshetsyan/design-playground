@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sign up</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <form data-screen="details" hidden>
+        <h1>Your details</h1>
+        <label>Name <input name="name" autocomplete="name" /></label>
+        <label>Email <input type="email" name="email" autocomplete="email" /></label>
+        <button type="submit" class="button primary">Continue</button>
+      </form>
+      <div class="box" data-screen="plan" hidden>
+        <h1>Pick a plan</h1>
+        <fieldset>
+          <legend>Plan</legend>
+          <label><input type="radio" name="plan" value="Free" checked /> Free</label>
+          <label><input type="radio" name="plan" value="Team" /> Team</label>
+        </fieldset>
+        <a class="button primary" href="#done">Finish</a>
+        <a href="#details">Change your details</a>
+      </div>
+      <div class="box" data-screen="done" hidden>
+        <h1>You are in</h1>
+        <p class="summary"></p>
+        <a class="button secondary" href="/dashboard">Open the dashboard</a>
+      </div>
+    </main>
+    <script type="module">
+      import { preview } from "./kit/frame.js";
+
+      const form = document.querySelector("form");
+      const screens = document.querySelectorAll("[data-screen]");
+
+      let isFilled = false;
+
+      preview(({ state, screen, open }) => {
+        // A later draw is another screen or theme, and must not wipe what was typed.
+        if (!isFilled && state === "invited") {
+          form.elements.name.value = "Sam Reed";
+          form.elements.email.value = "sam@example.com";
+          document.querySelector('[value="Team"]').checked = true;
+        }
+        isFilled = true;
+        form.onsubmit = (event) => {
+          event.preventDefault();
+          open("plan");
+        };
+
+        const name = form.elements.name.value || "there";
+        const plan = document.querySelector('[name="plan"]:checked').value;
+
+        document.querySelector(".summary").textContent = `Welcome, ${name}. Your plan is ${plan}.`;
+        for (const element of screens) element.hidden = element.dataset.screen !== screen;
+      });
+    </script>
+  </body>
+</html>

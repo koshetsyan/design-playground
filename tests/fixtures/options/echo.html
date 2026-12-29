@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Fixture</title>
+  </head>
+  <body>
+    <main>
+      <p data-preview-content></p>
+    </main>
+    <script type="module">
+      import { preview } from "./kit/frame.js";
+
+      const content = document.querySelector("[data-preview-content]");
+
+      preview(({ values }) => (content.textContent = JSON.stringify(values)));
+    </script>
+  </body>
+</html>

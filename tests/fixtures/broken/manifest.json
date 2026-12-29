@@ -1,0 +1,71 @@
+{
+  "title": "Broken list",
+  "entries": [
+    {
+      "id": "components/good",
+      "kind": "component",
+      "title": "Good",
+      "about": "Made up for a test.",
+      "frame": "page.html",
+      "states": [
+        {
+          "id": "default",
+          "title": "Default"
+        }
+      ]
+    },
+    {
+      "id": "components/untitled",
+      "kind": "component",
+      "title": "",
+      "about": "Made up for a test.",
+      "frame": "page.html",
+      "states": [
+        {
+          "id": "default",
+          "title": "Default"
+        }
+      ]
+    },
+    {
+      "id": "components/marked",
+      "kind": "component",
+      "title": "Marked",
+      "about": "Made up for a test.",
+      "frame": "page.html",
+      "states": [
+        {
+          "id": "default",
+          "title": "Default"
+        }
+      ],
+      "<b>bold</b>": true
+    },
+    {
+      "id": "components/twice",
+      "kind": "component",
+      "title": "First",
+      "about": "Made up for a test.",
+      "frame": "page.html",
+      "states": [
+        {
+          "id": "default",
+          "title": "Default"
+        }
+      ]
+    },
+    {
+      "id": "components/twice",
+      "kind": "component",
+      "title": "<i>Second</i>",
+      "about": "Made up for a test.",
+      "frame": "page.html",
+      "states": [
+        {
+          "id": "default",
+          "title": "Default"
+        }
+      ]
+    }
+  ]
+}

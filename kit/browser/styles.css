@@ -1,0 +1,1093 @@
+:root {
+  color-scheme: light;
+  --bg: #ffffff;
+  --panel: #f7f7f9;
+  --stage: #ececf1;
+  --line: #e2e3e9;
+  /* The border of a field or a switch, which has to stand out from its ground. */
+  --field-line: #858998;
+  --ink: #16171d;
+  --muted: #5b5f6e;
+  --accent: #5a2b86;
+  --accent-wash: #f3ecfa;
+  --radius: 10px;
+  --shadow: 0 8px 28px rgb(20 20 35 / 0.18), 0 2px 6px rgb(20 20 35 / 0.1);
+  /* The colors of code, from the "vercel" palette of the colorer. */
+  --sh-class: #107d32;
+  --sh-identifier: #171717;
+  --sh-sign: #171717;
+  --sh-property: #d60020;
+  --sh-entity: #107d32;
+  --sh-jsxliterals: #171717;
+  --sh-string: #107d32;
+  --sh-keyword: #c41562;
+  --sh-comment: #4d4d4d;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #15161b;
+  --panel: #1c1d24;
+  --stage: #0e0f13;
+  --line: #2d2f39;
+  --field-line: #6d7183;
+  --ink: #ebecf2;
+  --muted: #a2a6b6;
+  --accent: #c9a6ee;
+  --accent-wash: #2a2236;
+  --shadow: 0 8px 28px rgb(0 0 0 / 0.55), 0 0 0 1px rgb(255 255 255 / 0.06);
+  --sh-class: #00ca52;
+  --sh-identifier: #ededed;
+  --sh-sign: #ededed;
+  --sh-property: #ff5e63;
+  --sh-entity: #00ca52;
+  --sh-jsxliterals: #ededed;
+  --sh-string: #00ca52;
+  --sh-keyword: #ff518d;
+  --sh-comment: #a0a0a0;
+}
+
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  margin: 0;
+  height: 100dvh;
+  display: grid;
+  grid-template: "header header" 56px "nav page" minmax(0, 1fr) / 248px minmax(0, 1fr);
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    14px/1.5 system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+}
+a {
+  color: inherit;
+}
+h1 {
+  margin: 0;
+  font-size: 26px;
+  letter-spacing: -0.02em;
+}
+h2 {
+  margin: 40px 0 12px;
+  font-size: 18px;
+  letter-spacing: -0.01em;
+}
+h3 {
+  margin: 20px 0 2px;
+  font-size: 14px;
+}
+p {
+  margin: 4px 0 10px;
+}
+.muted {
+  color: var(--muted);
+}
+code,
+pre {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 12.5px;
+}
+
+button,
+input[type="text"],
+input[type="number"],
+input[type="search"] {
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: inherit;
+  font: inherit;
+}
+input[type="text"],
+input[type="number"],
+input[type="search"] {
+  border-color: var(--field-line);
+}
+button,
+.button {
+  cursor: pointer;
+}
+/* A link that acts like the button beside it. */
+.button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  text-decoration: none;
+}
+button:hover,
+.button:hover {
+  border-color: var(--muted);
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+header {
+  grid-area: header;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line);
+}
+#home {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  margin-right: auto;
+  font-weight: 650;
+  text-decoration: none;
+}
+#home img {
+  flex: none;
+}
+#title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.switch {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  cursor: pointer;
+}
+/* Unseen, over the whole label, so that all of it is the target. The moved knob would lie on it. */
+.switch input {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.track {
+  width: 40px;
+  height: 22px;
+  border: 1px solid var(--field-line);
+  border-radius: 11px;
+  background: var(--bg);
+  transition: background 150ms;
+}
+.track::after {
+  content: "";
+  display: block;
+  width: 18px;
+  height: 18px;
+  margin: 1px;
+  border-radius: 50%;
+  background: var(--field-line);
+  transition: transform 150ms;
+}
+.switch input:checked + .track {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.switch input:checked + .track::after {
+  background: var(--bg);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+  transform: translateX(18px);
+}
+.switch input:focus-visible + .track {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* A field with a drawn arrow, with room around it, and its list in the top layer. */
+.holder {
+  min-width: 0;
+}
+.dropdown {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 0 12px 0 10px;
+  border-color: var(--field-line);
+  color: var(--ink);
+  text-align: left;
+}
+.dropdown:hover,
+.dropdown[aria-expanded="true"] {
+  border-color: var(--accent);
+}
+.dropdown span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dropdown::after {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: 0 2px 4px;
+  border: solid var(--muted);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.popup {
+  position: fixed;
+  inset: auto;
+  max-width: min(320px, 100vw - 16px);
+  max-height: min(448px, 100dvh - 16px);
+  overflow: auto;
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+/* A press in a frame is not told to this document. So while a list is open, a sheet lies on each. */
+body:has(.popup:popover-open) .stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.popup [role="option"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+/* The tick of the chosen value. Every row keeps its room. */
+.popup [role="option"]::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 11px;
+  margin: 0 5px 3px;
+  border: solid var(--accent);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  visibility: hidden;
+}
+.popup [role="option"][aria-selected="true"] {
+  font-weight: 600;
+}
+.popup [role="option"][aria-selected="true"]::before {
+  visibility: visible;
+}
+.popup [role="option"]:hover,
+.popup [role="option"]:focus {
+  background: var(--accent-wash);
+}
+.popup [role="option"]:focus-visible {
+  outline-offset: -2px;
+}
+.mark {
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  width: 16px;
+}
+.mark img {
+  width: 16px;
+  height: 16px;
+}
+.dot {
+  width: 12px;
+  height: 12px;
+  border: 1px solid rgb(128 128 128 / 0.6);
+  border-radius: 50%;
+}
+
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+/* A chosen one is bold. Each keeps the width of its bold words, so that a choice moves nothing. */
+[data-text]::after {
+  content: attr(data-text);
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: 600;
+}
+
+nav {
+  grid-area: nav;
+  overflow: auto;
+  padding: 12px;
+  border-right: 1px solid var(--line);
+  background: var(--panel);
+}
+nav input {
+  width: 100%;
+  margin-bottom: 4px;
+}
+summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+summary::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(-45deg);
+  transition: transform 120ms;
+}
+details[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+nav summary {
+  padding: 5px 8px;
+  border-radius: 7px;
+}
+nav summary:hover {
+  background: var(--accent-wash);
+}
+nav .section {
+  margin-top: 10px;
+}
+nav .section > summary {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+nav .folder > summary {
+  font-weight: 600;
+}
+nav .folder > a {
+  padding-left: 22px;
+}
+nav a {
+  display: block;
+  padding: 5px 8px;
+  border-radius: 7px;
+  text-decoration: none;
+}
+nav a:hover {
+  background: var(--accent-wash);
+}
+nav a[aria-current="page"] {
+  background: var(--accent-wash);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+nav .empty {
+  margin: 0;
+  padding: 5px 8px;
+  color: var(--muted);
+}
+
+main {
+  grid-area: page;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+main:focus-visible {
+  outline-offset: -2px;
+}
+#page {
+  /* The notices above it may take all of a short window, and then the whole of it scrolls. */
+  flex: 1 0 min(100%, 240px);
+  min-height: 0;
+  overflow: auto;
+}
+/* A title or a name may be one long word, in any language. */
+nav,
+.doc,
+.tile,
+.states,
+.notice,
+#problems,
+.failure {
+  overflow-wrap: anywhere;
+}
+
+/* A table scrolls in its own box, so its words stay whole. */
+.table-scroll {
+  overflow-wrap: normal;
+}
+
+.notice {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--accent-wash);
+}
+.notice p {
+  margin: 6px 0;
+}
+.notice button {
+  flex: none;
+  min-width: 34px;
+}
+#problems details {
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+#problems summary {
+  padding: 9px 16px;
+  font-weight: 650;
+}
+#problems ul {
+  max-height: 30dvh;
+  overflow: auto;
+  margin: 0;
+  padding: 2px 16px 10px 36px;
+}
+.doc {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 28px 24px 80px;
+}
+
+#size {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--muted);
+}
+/* One width, so that the header stays as it is for every size. */
+#size .holder {
+  width: 172px;
+}
+#custom-width {
+  width: 84px;
+}
+
+.card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.playground {
+  margin-top: 20px;
+}
+
+.states {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+.states > span {
+  margin-right: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.states button {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  min-height: 30px;
+  border-radius: 15px;
+  font-size: 13px;
+}
+.states button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+  color: var(--accent);
+  font-weight: 600;
+}
+.state-lines {
+  display: grid;
+  width: 100%;
+}
+.state-lines p {
+  grid-area: 1 / 1;
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+  visibility: hidden;
+}
+.state-lines p.shown {
+  visibility: visible;
+}
+
+.panel {
+  background: var(--panel);
+}
+/* The card cuts off what is outside it, so the ring is drawn inside. */
+.card summary:focus-visible,
+.card pre:focus-visible {
+  outline-offset: -2px;
+}
+.panel > summary {
+  padding: 9px 14px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.options-panel {
+  border-bottom: 1px solid var(--line);
+}
+.code-panel {
+  border-top: 1px solid var(--line);
+}
+
+/* Fields: as many columns as fit, each option with its name, control and explanation. */
+.options {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 196px), 1fr));
+  gap: 16px 20px;
+  padding: 4px 14px 16px;
+}
+@container (min-width: 440px) {
+  .option.wide {
+    grid-column: span 2;
+  }
+}
+.option {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.option-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 20px;
+}
+.option-head code {
+  min-width: 0;
+  font-weight: 700;
+}
+/* It keeps its room while it is unseen, so nothing moves when a state holds the option. */
+.held-tag {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--accent);
+  visibility: hidden;
+}
+.held-tag::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 11h12v10H6zM8 11V8a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E");
+}
+.held .held-tag {
+  visibility: visible;
+}
+.option .about {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.option input[type="text"] {
+  width: 100%;
+  min-width: 0;
+}
+.option .switch {
+  align-self: flex-start;
+}
+
+/* Radio buttons drawn as one joined control, which wraps where its values do not fit. */
+.joined {
+  display: flex;
+  flex-wrap: wrap;
+  padding-left: 1px;
+}
+.joined label {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+/* Unseen, over the whole button. */
+.joined input {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.joined span {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 34px;
+  margin-left: -1px;
+  padding: 0 8px;
+  border: 1px solid var(--field-line);
+  background: var(--bg);
+  text-align: center;
+}
+.joined label:first-child span {
+  border-radius: 8px 0 0 8px;
+}
+.joined label:last-child span {
+  border-radius: 0 8px 8px 0;
+}
+.joined label:hover span {
+  border-color: var(--accent);
+}
+.joined input:checked + span {
+  position: relative;
+  border-color: var(--accent);
+  background: var(--accent-wash);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+.joined input:focus-visible + span {
+  position: relative;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* A held control stays in place and readable. */
+.held :is(.joined input, .dropdown, .switch, .switch input, input[type="text"]) {
+  cursor: not-allowed;
+}
+.held :is(.joined span, .dropdown, .track, input[type="text"]) {
+  border-style: dashed;
+}
+.held .dropdown:hover,
+.held .joined label:hover span {
+  border-color: var(--field-line);
+}
+.held .joined input:checked + span {
+  border-color: var(--accent);
+}
+
+/* Side by side, so that the button never lies over a long line. */
+.code {
+  display: flex;
+  align-items: flex-start;
+  padding-right: 8px;
+}
+.code pre {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 4px 16px 14px;
+  overflow: auto;
+  background: none;
+  line-height: 1.6;
+}
+.code button {
+  flex: none;
+  /* Room for each of its words, so that the code keeps its width. */
+  min-width: 76px;
+  min-height: 28px;
+  font-size: 12px;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th,
+td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+th {
+  font-size: 12px;
+  color: var(--muted);
+}
+.table-scroll {
+  overflow-x: auto;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 14px;
+}
+.tile {
+  display: flex;
+  flex-direction: column;
+  text-decoration: none;
+}
+.tile:hover {
+  border-color: var(--accent);
+}
+.tile > .preview {
+  pointer-events: none;
+  border-bottom: 1px solid var(--line);
+}
+.tile > div:last-child {
+  padding: 10px 12px;
+}
+.tile strong {
+  display: block;
+}
+.tile span {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* A preview: the frame at its real width, drawn smaller where it does not fit. */
+.preview {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--stage);
+}
+.stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+/* A component drawn far smaller than its size would leave a sliver. */
+.playground .stage {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 80px;
+}
+.width-note {
+  margin: 0;
+  padding: 4px 10px;
+  font-size: 12px;
+  text-align: center;
+  color: var(--muted);
+}
+.tile .width-note {
+  display: none;
+}
+.tile .failed {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+}
+.failure {
+  width: min(520px, 100% - 24px);
+  margin: 24px auto;
+  padding: 12px 20px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  text-align: center;
+}
+.failure > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+.viewport {
+  position: relative;
+  margin: 0 auto;
+  overflow: hidden;
+}
+.viewport iframe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border: 0;
+  transform-origin: top left;
+}
+.viewport iframe.pending {
+  opacity: 0;
+  pointer-events: none;
+}
+.preview .spinner {
+  position: absolute;
+  top: calc(50% - 12px);
+  left: calc(50% - 12px);
+}
+.preview.busy::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  height: 2px;
+  width: 40%;
+  background: var(--accent);
+  animation: slide 0.9s ease-in-out infinite;
+}
+
+.view {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+.view-bar {
+  display: flex;
+  flex-wrap: wrap;
+  /* The words line up, also where a scenario has a line of its own under the choices. */
+  align-items: baseline;
+  gap: 8px 20px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+.view-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.view-head h1 {
+  min-width: 0;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+/* Back and Restart stand out, since they are the way out of a screen. */
+.way {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  border-color: var(--field-line);
+  font-weight: 600;
+}
+.way[aria-disabled="true"] {
+  border-color: var(--line);
+  color: var(--muted);
+  font-weight: 400;
+  cursor: not-allowed;
+}
+.way[aria-disabled="true"]:hover {
+  border-color: var(--line);
+}
+.view-bar .states {
+  padding: 0;
+  border: 0;
+}
+.view-bar > .button {
+  margin-left: auto;
+}
+/* It takes the height that the bar leaves, and no less than can be used: then the page scrolls. */
+.view > .preview {
+  flex: 1 0 min(320px, 75dvh);
+  min-height: 0;
+}
+/* The frame takes its height from the stage, so the stage must not take it from the frame. */
+.view .stage {
+  flex-basis: 0;
+}
+
+.spinner {
+  display: inline-block;
+  width: 24px;
+  height: 24px;
+  border: 3px solid var(--line);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+#boot {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px;
+  text-align: center;
+  background: var(--bg);
+  transition: opacity 200ms;
+}
+#boot.done {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@keyframes slide {
+  from {
+    left: -40%;
+  }
+  to {
+    left: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@media (min-width: 761px) {
+  :root[data-nav="closed"] body {
+    grid-template: "header" 56px "page" minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  :root[data-nav="closed"] nav {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  body {
+    grid-template: "header" 56px "page" minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  nav {
+    position: fixed;
+    z-index: 5;
+    top: 56px;
+    bottom: 0;
+    left: 0;
+    width: 260px;
+    display: none;
+    box-shadow: 0 8px 30px rgb(0 0 0 / 0.3);
+  }
+  nav.open {
+    display: block;
+  }
+  header {
+    gap: 8px;
+    padding: 0 10px;
+  }
+  .doc {
+    padding: 20px 12px 64px;
+  }
+  .states,
+  .panel > summary,
+  .options {
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+  #title,
+  #size > span,
+  .switch > span:first-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  #size .holder {
+    width: 148px;
+  }
+  #size .dropdown {
+    gap: 4px;
+    padding: 0 8px;
+  }
+  #custom-width {
+    width: 72px;
+  }
+}
+
+/* No room for a word beside the field, which says the width, so the button keeps its arrow. */
+@media (max-width: 420px) {
+  #size:has(#custom-width:not([hidden])) .holder {
+    width: auto;
+  }
+  #size:has(#custom-width:not([hidden])) .dropdown {
+    justify-content: center;
+  }
+  #size:has(#custom-width:not([hidden])) .dropdown span {
+    display: none;
+  }
+}
+
+/* A finger needs a larger target, and a phone zooms in on a field with small text. */
+@media (pointer: coarse) {
+  button,
+  .button,
+  summary,
+  nav a,
+  .states button,
+  .code button,
+  #home,
+  .switch,
+  input[type="text"],
+  input[type="number"],
+  input[type="search"],
+  .joined span,
+  .popup [role="option"] {
+    min-height: 44px;
+  }
+  #menu-button,
+  .notice button,
+  #home,
+  .switch,
+  .dropdown {
+    min-width: 44px;
+  }
+  nav a {
+    display: flex;
+    align-items: center;
+  }
+  input[type="text"],
+  input[type="number"],
+  input[type="search"] {
+    font-size: 16px;
+  }
+}

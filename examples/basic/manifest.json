@@ -1,7 +1,6 @@
 {
   "title": "Example design system",
   "widths": [320, 390, 768, 1024, 1440],
-  "themes": ["light", "dark"],
   "entries": [
     {
       "id": "components/button",
@@ -10,7 +9,7 @@
       "group": "Actions",
       "about": "Starts an action.",
       "source": "examples/basic/button.html",
-      "frame": "/button.html",
+      "frame": "button.html",
       "states": [
         { "id": "default", "title": "One button" },
         { "id": "disabled", "title": "Disabled", "values": { "disabled": true } },
@@ -24,9 +23,33 @@
           "initial": "primary",
           "about": "The weight of the action."
         },
+        "color": {
+          "kind": "select",
+          "options": [
+            { "value": "blue", "color": "#2f5bd8" },
+            { "value": "violet", "color": "#7240b8" },
+            { "value": "green", "color": "#1f7a3d" },
+            { "value": "amber", "color": "#8a5a00" },
+            { "value": "gray", "color": "#4b5263" }
+          ],
+          "initial": "blue",
+          "about": "The fill of a `primary` button."
+        },
+        "icon": {
+          "kind": "select",
+          "options": [
+            "none",
+            { "value": "check", "icon": "check.svg" },
+            { "value": "plus", "icon": "plus.svg" },
+            { "value": "check-after", "icon": "check.svg" },
+            { "value": "plus-after", "icon": "plus.svg" }
+          ],
+          "initial": "none",
+          "about": "A picture before the words, or after them."
+        },
         "disabled": { "kind": "boolean", "initial": false, "about": "Cannot be pressed." }
       },
-      "code": "<button class=\"button {variant}\"{?disabled: disabled}>{label}</button>"
+      "code": "<button class=\"button {variant}\" data-color=\"{color}\"{?disabled: disabled}>{?icon=check:<img src=\"check.svg\" alt=\"\"> }{?icon=plus:<img src=\"plus.svg\" alt=\"\"> }{label}{?icon=check-after: <img src=\"check.svg\" alt=\"\">}{?icon=plus-after: <img src=\"plus.svg\" alt=\"\">}</button>"
     },
     {
       "id": "pages/sign-in",
@@ -34,11 +57,47 @@
       "title": "Sign in",
       "about": "A whole page over made-up data.",
       "source": "examples/basic/sign-in.html",
-      "frame": "/sign-in.html",
+      "frame": "sign-in.html",
       "states": [
         { "id": "empty", "title": "Empty" },
         { "id": "wrong", "title": "Wrong password" }
       ]
+    },
+    {
+      "id": "pages/orders",
+      "kind": "page",
+      "title": "Orders",
+      "about": "A list in each shape that its data gives it.",
+      "source": "examples/basic/orders.html",
+      "frame": "orders.html",
+      "states": [
+        { "id": "filled", "title": "Filled", "about": "Three orders." },
+        { "id": "empty", "title": "Empty", "about": "A shop with no order yet." },
+        { "id": "loading", "title": "Loading", "about": "The data is still on its way." },
+        { "id": "failed", "title": "Failed", "about": "The data did not come." }
+      ]
+    },
+    {
+      "id": "prototypes/sign-up",
+      "kind": "prototype",
+      "title": "Sign up",
+      "about": "Three screens to click through.",
+      "source": "examples/basic/sign-up.html",
+      "frame": "sign-up.html",
+      "screens": ["details", "plan", "done"],
+      "states": [
+        { "id": "new", "title": "New person" },
+        { "id": "invited", "title": "Invited", "about": "An invite has filled in the form." }
+      ]
+    },
+    {
+      "id": "prototypes/sketch",
+      "kind": "prototype",
+      "title": "Dashboard sketch",
+      "about": "A picture, before there is a page.",
+      "source": "examples/basic/sketch.svg",
+      "image": "sketch.svg",
+      "states": [{ "id": "default", "title": "Sketch" }]
     }
   ]
 }
