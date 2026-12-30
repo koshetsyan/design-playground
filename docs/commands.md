@@ -152,8 +152,8 @@ components/button default 390 light: 0% of points differ
 
 The second line names three files: the entry, the running page, and the entry with the differing
 points in red. Open them: a share alone does not say what differs. The exit code is 0 whatever the
-share, 1 if the entry did not draw, and 2 if the address does not answer, answers 400 or more, or
-the session cannot be read.
+share, 1 if the entry did not draw, and 2 if the address does not answer, answers 400 or more, leads
+to another path, or the session cannot be read.
 
 It takes `--state=`, `--screen=`, `--option=`, `--width=`, `--theme=`, `--out=` as `shoot` does, but
 one state and one screen, the first ones unless named. Pictures go to `compared`.
@@ -165,6 +165,13 @@ gets no state, option or stored setting. If your project keeps its theme elsewhe
 - in the browser's storage or a cookie, or behind a sign-in: pass `--session=session.json`.
 
 A session file is a Playwright storage state. Keep it out of Git, since it can hold secrets.
+
+`compare` rewrites the session file after each view, with what the browser then holds. A sign-in
+that works only once, such as a rotating refresh token, so lasts from one view and one run to the
+next.
+
+A page that ends at another path than `<url>`, such as a sign-in page, is not compared: the command
+ends with 2. A trailing slash makes no difference. Give the address that the page ends on.
 
 ```json
 {
@@ -211,3 +218,4 @@ all the same.
 | `The address does not answer: ...`                | 2    | Start your project, and check the address                                |
 | `The address answers 404: ...`                    | 2    | Give the address of a page that exists                                   |
 | `The session cannot be read: ...`                 | 2    | Name a file that holds a storage state, as JSON                          |
+| `The address ... led to ...`                      | 2    | Sign in again, or give the address that the page ends on                 |
