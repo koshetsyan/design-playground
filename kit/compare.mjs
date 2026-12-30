@@ -1,5 +1,5 @@
 // Compares one entry with a page of the running project, point by point.
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { firstLine, openDrawer, openPage, PICTURE, settle } from "./draw.mjs";
@@ -7,11 +7,14 @@ import { checkChoices, chooseEntries, describeView, listReasons, nameView, THEME
 
 const QUIET_MS = 5000;
 
-async function checkSession(browser, session) {
+/** What the session file holds. */
+async function readSession(browser, file) {
   try {
-    const context = await browser.newContext({ storageState: session });
+    const context = await browser.newContext({ storageState: file });
 
     await context.close();
+
+    return JSON.parse(await readFile(file, "utf8"));
   } catch (error) {
     // The lines after the first hold what is wrong with the file.
     const reason = error.message.replace(/\s+/g, " ");
@@ -20,7 +23,13 @@ async function checkSession(browser, session) {
   }
 }
 
-/** The picture of the project's own page. */
+// A trailing slash alone does not make another page.
+const readPath = (address) => new URL(address).pathname.replace(/\/+$/, "");
+
+/**
+ * The picture of the project's own page, and what the browser holds after the visit when a session
+ * went in. A sign-in may work once, so the next visit starts from this.
+ */
 async function shootPage(browser, address, view) {
   const page = await openPage(browser, view);
 
@@ -36,7 +45,18 @@ async function shootPage(browser, address, view) {
     await page.waitForLoadState("networkidle", { timeout: QUIET_MS }).catch(() => {});
     await settle(page).catch(() => {});
 
-    return await page.screenshot(PICTURE);
+    // Such as a sign-in page. Its picture would pass for the page that was asked for.
+    if (readPath(page.url()) !== readPath(address)) {
+      throw new Error(
+        `The address ${address} led to ${page.url()}. Sign in again for a new session, or give the ` +
+          `address that the page ends on.`,
+      );
+    }
+
+    const picture = await page.screenshot(PICTURE);
+    const session = view.session && (await page.context().storageState({ indexedDB: true }));
+
+    return { picture, session };
   } finally {
     await page.context().close();
   }
@@ -90,9 +110,14 @@ function formatShare(share) {
 }
 
 /** Writes the three pictures of one view and says how much differs. */
-async function compareView({ browser, blank, out }, { address, session }, view, page) {
+async function compareView({ browser, blank, out }, { address, session, signedIn }, view, page) {
   const entryPicture = await page.screenshot(PICTURE);
-  const pagePicture = await shootPage(browser, address, { ...view, session });
+  const visit = await shootPage(browser, address, { ...view, session: signedIn });
+  const pagePicture = visit.picture;
+
+  // Saved at once, so that the file works for the next run even if a later view fails.
+  if (session) await writeFile(session, JSON.stringify(visit.session, null, 2));
+
   const { share, picture } = await blank.evaluate(
     findDifference,
     [entryPicture, pagePicture].map((data) => data.toString("base64")),
@@ -104,6 +129,8 @@ async function compareView({ browser, blank, out }, { address, session }, view, 
 
   console.log(`${describeView(view)}: ${formatShare(share)} of points differ`);
   console.log(`  ${start}--{${Object.keys(files).join(",")}}.png`);
+
+  return visit.session;
 }
 
 export async function compareEntry(settings) {
@@ -127,7 +154,8 @@ export async function compareEntry(settings) {
   let exitCode = 0;
 
   try {
-    if (session) await checkSession(drawer.browser, session);
+    let signedIn = session && (await readSession(drawer.browser, session));
+
     await mkdir(out, { recursive: true });
 
     const blank = await drawer.browser.newPage();
@@ -138,8 +166,9 @@ export async function compareEntry(settings) {
         const view = { ...chosen, width, theme };
         const { page, failure, errors } = await drawer.drawEntry(entry, view);
 
-        if (failure === null) await compareView(tools, settings, view, page);
-        else {
+        if (failure === null) {
+          signedIn = await compareView(tools, { ...settings, signedIn }, view, page);
+        } else {
           exitCode = 1;
           console.log(`${describeView(view)}: did not draw: ${listReasons(failure, errors).join("; ")}`);
         }

@@ -353,6 +353,74 @@ test("compare reaches a page behind a sign-in with a saved session", async ({ ma
   expect(await compare(`--session=${out}/session.json`)).toContain(" 0% of points differ");
 });
 
+// A project whose sign-in cookie works once and is replaced, as a rotating refresh token is.
+async function serveRotatingSignIn() {
+  let token = 0;
+  const server = createServer((request, response) => {
+    if (request.url === "/sign-in") return response.end("<!doctype html><title>Sign in</title><p>Sign in</p>");
+
+    if (request.headers.cookie !== `token=${token}`) {
+      response.writeHead(302, { location: "/sign-in" });
+
+      return response.end();
+    }
+
+    token += 1;
+    response.writeHead(200, { "content-type": "text/html", "set-cookie": `token=${token}; Path=/` });
+
+    return response.end(`<!doctype html><body style="margin: 0"><p>Hello, Sam</p>`);
+  });
+
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+
+  const address = `http://127.0.0.1:${server.address().port}/`;
+  const cookie = { name: "token", value: "0", domain: "127.0.0.1", path: "/", expires: -1 };
+  const flags = { httpOnly: false, secure: false, sameSite: "Lax" };
+
+  return { address, session: { cookies: [{ ...cookie, ...flags }], origins: [] }, close: () => server.close() };
+}
+
+test("compare stays signed in from one view to the next, and from one run to the next", async ({ makeFiles }) => {
+  const project = await serveRotatingSignIn();
+  const out = await makeFiles({ "session.json": project.session });
+  const compare = () =>
+    run([
+      "compare",
+      EXAMPLE,
+      "components/button",
+      `${project.address}home`,
+      "--width=390,1440",
+      `--session=${out}/session.json`,
+      `--out=${out}`,
+    ]);
+
+  // Four views, then four more: a session used twice would end on the sign-in page.
+  expect((await compare()).code).toBe(0);
+  expect((await compare()).code).toBe(0);
+  project.close();
+});
+
+test("compare refuses a page that led somewhere else, and keeps the session file", async ({ makeFiles }) => {
+  const project = await serveRotatingSignIn();
+  const stale = { cookies: [{ ...project.session.cookies[0], value: "stale" }], origins: [] };
+  const out = await makeFiles({ "session.json": stale });
+  const session = `--session=${out}/session.json`;
+  const result = await run([
+    "compare",
+    EXAMPLE,
+    "components/button",
+    `${project.address}home`,
+    session,
+    `--out=${out}`,
+  ]);
+
+  expect(result.code).toBe(2);
+  expect(result.stderr).toMatch(/led to http:\/\/127\.0\.0\.1:\d+\/sign-in/);
+  expect(await listPictures(out)).toEqual([]);
+  expect(JSON.parse(await readFile(`${out}/session.json`, "utf8"))).toEqual(stale);
+  project.close();
+});
+
 test("compare refuses an address that does not answer, and a session that cannot be read", async ({
   baseURL,
   makeFiles,
